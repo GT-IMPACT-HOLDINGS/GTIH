@@ -1,0 +1,9 @@
+{
+  "id": "hello-world-lab",
+  "title": "Hello World lab",
+  "description": "Sandbox package: Hello World, Bootstrap single-page standards, and Input safety as three disconnected volume roots (no native or standard links). Same titles/bodies as the gallery originals; distinct ids for relationship experiments.",
+  "glyph": "▣",
+  "root_osn_id": "6239bfcc-fc88-4583-a92c-4e297bd3a7e7.osn",
+  "target_tool_profile": "software_coding_agent",
+  "medium": "software"
+}

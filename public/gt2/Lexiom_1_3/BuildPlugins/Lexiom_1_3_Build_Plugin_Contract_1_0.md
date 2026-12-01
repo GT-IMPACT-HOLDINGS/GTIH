@@ -32,7 +32,7 @@ As of this runtime:
 
 - `POST /lexiom13/build/prepare` allocates `builds/lexiom13/<runId>/`, resolves plugin/subgraph/strategy, copies `OSNG_Basics_README.md`, writes `HANDOFF.json`, builds pointer-only `EVIDENCE_PLAN.json`, and packages both agent prompts so the folder is a **standalone agent project**. Software builds snapshot-copy closure YAML under `./osng/`; document builds serialize the same parsed OSN semantics into one immutable `./nodes/nXX.json` file per node, with source-YAML provenance hashes.
 - **Normative `/run` delivery:** re-package prompts if needed, then dispatch a CA Job at **`browser_session`** with **`bolt_webcontainer`** (VAL + CA Worker Protocol). The append-only loop receives only plugin-authorized tools, enforces immutable inputs and budgets, and requires `finish` followed by plugin validation. On failure: structured terminal `RUN_RESULT.json` + Lexiom/GT3-console `detail`; no fake primary stubs or alternate executor.
-- **Known divergence:** Evidence auto-chain (Phase A / Option E) is implemented as **host quote-span collection** after successful builder validation (no second CA `pass=evidence` Job; no host-heuristic fallback). Phase B `bud` persist + Center Bud + Ops `bud_written` are implemented. `aider_docker` remains Follow-up executor capacity only. Host completion does not yet gate on `BUILD_REPORT.md`.
+- **Known divergence:** Evidence auto-chain (Phase A / Host Evidence Pass) is implemented as **host quote-span collection** after successful builder validation (no second CA `pass=evidence` Job; no host-heuristic fallback). Phase B `bud` persist + Center Bud + Ops `bud_written` are implemented. `aider_docker` remains Follow-up executor capacity only. Host completion does not yet gate on `BUILD_REPORT.md`.
 - The SPA build glyph (when `target_tool_profile` is associated) is an explicit two-move control. The **first click** calls prepare only, creates the inspectable build directory, and settles at `prepared`; the **second click** calls `/run`, activates the CA, and triggers VAL. The Build card shows the prepared handoff/report — not the delivered artifact itself. Its per-requesting-OSN lifecycle is `idle → preparing → prepared → running → completed`, with `failed` as a terminal branch. Only transient `preparing`/`running` states disable repeat invocation.
 - OSNs without a mapped profile still fall back to the legacy client-side compilation preview text.
 - Static preview: GT3 serves `./builds` on `GT3_BUILDS_PORT` (default **8081**). Open software SPAs at `http://localhost:8081/lexiom13/<runId>/`.
@@ -63,7 +63,7 @@ Builder agent (AGENT_PROMPT.md) via Virtualized Agent Loop
   reads assigned ./osng/ or ./nodes/ inputs → writes primary deliverables at project root
         │
         ▼
-Evidence pass (host quote-span / Option E)  ← after builder success (Phase A)
+Host Evidence Pass (quote-span mode)  ← after builder success (Phase A)
   compact plan metadata + SUD → LM spans → host writes ./evidences/ + EVIDENCE_MANIFEST.json
   (EVIDENCE_AGENT_PROMPT.md remains packaged for audit/manual; not the product CA path)
         │
@@ -256,14 +256,17 @@ Each run should produce a short report under the output directory (for example `
 
 ## 8. Evidence collection hemisphere
 
-Evidence collection is a **shared second pass** for all build plugins. It is not folded into the builder prompt. Plan packaging lives in `lib/lexiom13BuildEvidence.js`; product collection is host Option E in `lib/lexiom13EvidenceSpanCollect.js`. Kinds and direct/derivative rules are governed by [System Description §4.4](../Lexiom_1.3.3_System_Description.md).
+Evidence collection is a **shared second pass** for all build plugins. It is not folded into the builder prompt. Plan packaging lives in `lib/lexiom13BuildEvidence.js`; product collection is the **Host Evidence Pass** in `lib/lexiom13EvidenceSpanCollect.js`. Kinds and direct/derivative rules are governed by [System Description §4.4](../Lexiom_1.3.3_System_Description.md).
+
+**Naming:** Prefer **Host Evidence Pass** in all prose. Older design notes called this path “Option E”; that label is retired.
+
 
 ### 8.1 Separation of agents
 
 | Pass | Prompt / runtime | Responsibility |
 |---|---|---|
 | Builder | `AGENT_PROMPT.md` (CA Real Bolt loop) | Produce the primary SUD / deliverable; **out of scope:** writing evidence artifacts |
-| Evidence collector | Host Option E (`lib/lexiom13EvidenceSpanCollect.js`); `EVIDENCE_AGENT_PROMPT.md` packaged for audit | For every plan target, produce or defer an inspection artifact under `./evidences/` and record status in `EVIDENCE_MANIFEST.json` via quote spans for `TEXTUAL_SNIPPET` (non-span kinds → `deferred`) |
+| Evidence collector | Host Evidence Pass (`lib/lexiom13EvidenceSpanCollect.js`); `EVIDENCE_AGENT_PROMPT.md` packaged for audit | For every plan target, produce or defer an inspection artifact under `./evidences/` and record status in `EVIDENCE_MANIFEST.json` via quote spans for `TEXTUAL_SNIPPET` (non-span kinds → `deferred`) |
 
 Order: **builder first**, then evidence. The evidence pass may inspect primary deliverables; it must not re-author the product document or software tree as its main job.
 
@@ -311,7 +314,7 @@ Runtime may accept legacy aliases (`direct_document_review`, `direct_code_snippe
 
 ### 8.5 Manifest and status vocabulary
 
-The host evidence pass writes `EVIDENCE_MANIFEST.json` covering **every** `target_id` from the plan. Suggested per-entry fields: `target_id`, `osn_id`, `evidence_id`, `direct`, `kind`, `status`, `artifact_paths`, optional `source_artifact_paths`, `notes`, `collected_by: "host_span"` (Option E).
+The host evidence pass writes `EVIDENCE_MANIFEST.json` covering **every** `target_id` from the plan. Suggested per-entry fields: `target_id`, `osn_id`, `evidence_id`, `direct`, `kind`, `status`, `artifact_paths`, optional `source_artifact_paths`, `notes`, `collected_by: "host_span"` (Host Evidence Pass).
 
 | Status | Meaning |
 |---|---|
@@ -398,7 +401,7 @@ Plugins should assemble **builder** instructions as a **slim traversal protocol*
 1. Whether strategy selection is a player White Move, a plugin default, or a policy-layer setting.
 2. Whether the agent must consult `HANDOFF.json` for frozen membership or may rely solely on graph.* closure rules from the compilation root.
 3. Whether `target_tool_profile` should allow multiple aliases mapping to the same plugin id across deployments.
-4. **Resolved (Phase A / Option E + Phase B):** `/run` auto-runs host quote-span evidence after a successful builder pass, then Lexiom/GT3 writes `bud` and Ops `bud_written` ([Virtualized Agent Loop](Lexiom_1_3_Virtualized_Agent_Loop_1_0.md) §4 / §7; [Center Bud Review](../Lexiom_1_3_Center_Playfield_Build_Artifact_Review_UX_Spec_1_0.md)). Missing/invalid spans fail the evidence pass (no heuristic fallback).
+4. **Resolved (Phase A / Host Evidence Pass + Phase B):** `/run` auto-runs host quote-span evidence after a successful builder pass, then Lexiom/GT3 writes `bud` and Ops `bud_written` ([Virtualized Agent Loop](Lexiom_1_3_Virtualized_Agent_Loop_1_0.md) §4 / §7; [Center Bud Review](../Lexiom_1_3_Center_Playfield_Build_Artifact_Review_UX_Spec_1_0.md)). Missing/invalid spans fail the evidence pass (no heuristic fallback).
 5. How collected evidence files are staged into cockpit approval without conflating `collected` with owner-approved.
 
 ---

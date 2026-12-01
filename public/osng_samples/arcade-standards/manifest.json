@@ -1,0 +1,9 @@
+{
+  "id": "arcade-standards",
+  "title": "Arcade game standards",
+  "description": "Shared standards for self-contained browser arcade games: foundation, user experience, coding.",
+  "glyph": "🕹",
+  "root_osn_id": "a25dff25-6fc7-424e-8b5b-9ff85e888d8c.osn",
+  "target_tool_profile": "software_coding_agent",
+  "medium": "software"
+}

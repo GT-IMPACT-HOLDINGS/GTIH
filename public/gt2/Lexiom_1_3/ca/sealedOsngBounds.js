@@ -13,6 +13,7 @@ const IMMUTABLE_CONTROL_FILES = new Set([
   'evidence_agent_prompt.md',
   'evidence_plan.json',
   'handoff.json',
+  'requirements.json',
   'osng_basics_readme.md',
   'run_result.json',
   'build_plan.json',
@@ -26,7 +27,10 @@ export const SOFTWARE_COMMANDS = Object.freeze(['node', 'npm', 'npx']);
 
 /** I straighten the path under my feet before I touch anything in Ram's workspace. */
 export function iNormalizeThePathIAmAboutToTouch(input, { allowRoot = false } = {}) {
-  const raw = String(input == null ? '' : input).trim();
+  let raw = String(input == null ? '' : input).trim();
+  // The prompts teach "." and "./osng/…". One leading "./" is the workspace root, not a segment.
+  if (raw === '.') raw = '';
+  else if (raw.startsWith('./')) raw = raw.slice(2);
   if (!raw) {
     if (allowRoot) return '';
     throw pathError('Workspace path is required');

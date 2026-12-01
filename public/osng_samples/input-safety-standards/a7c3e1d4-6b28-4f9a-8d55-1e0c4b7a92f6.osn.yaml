@@ -1,0 +1,16 @@
+schema_version: osn/0.3
+id: a7c3e1d4-6b28-4f9a-8d55-1e0c4b7a92f6.osn
+file_name: a7c3e1d4-6b28-4f9a-8d55-1e0c4b7a92f6.osn
+title: Input safety
+owner: Hulk
+graph:
+  parent_osn_ids: []
+  child_osn_ids: []
+  standard_ancestor_osn_ids: []
+output_spec: |
+  Treat user input as data, never executable code. Render plain-text input safely. Where markup is prohibited, validate before every action that uses or exports the input. Reject prohibited input with a clear validation message and block the action.
+success_evidences:
+  - evidence_id: ev.direct.screen_shot.1
+    kind: SCREEN-SHOT
+    direct: true
+    inspection_prompt: "One screenshot showing prohibited input with a clear validation message indicating that the action was blocked."

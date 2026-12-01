@@ -1,0 +1,87 @@
+schema_version: osn/0.3
+id: edeb1ad9-4318-45ee-90bd-974597750c6b.osn
+file_name: edeb1ad9-4318-45ee-90bd-974597750c6b.osn
+title: User Experience
+owner: Ram
+graph:
+  parent_osn_ids:
+    - a25dff25-6fc7-424e-8b5b-9ff85e888d8c.osn
+  child_osn_ids: []
+  standard_ancestor_osn_ids: []
+output_spec: |
+  Deliver a System Under Development (SUD) that realizes the following outcome:
+
+  User Experience
+
+  Player-facing standards for every arcade game built on the shared
+  foundation.
+
+  Requirements:
+  - Show the play surface with a persistent control panel beside it on wide
+    screens and below it on narrow screens.
+  - Preserve the playfield aspect ratio when the available layout changes.
+    Resizing does not move game objects or reset the game.
+  - Shapes stay sharp at any device pixel ratio, no trails remain between
+    frames, and the displayed playfield edges are exactly where objects
+    collide.
+  - Display running, paused, and game-over status when applicable, with
+    readable instructions and labeled controls.
+  - Provide labeled Pause, Resume, and Reset controls.
+  - Pause on request and whenever the page becomes hidden. Resume only by
+    user action, with no jump in game state on resuming.
+  - Reset restores the initial game state while keeping the parameter
+    values the player selected.
+  - Every numeric parameter shows its current value and stays within its
+    stated range.
+  - Slider and toggle changes take effect by the next simulation step,
+    without reloading or unintentionally resetting the game. Continuous
+    slider drags apply as they happen and are not debounced.
+  - Game keys act while the play surface has focus and do not scroll the
+    page; form controls keep their normal keyboard behavior.
+  - Mouse, pen, and touch all work. A pointer action lands where the player
+    points, after resizing and at any device pixel ratio; points outside the
+    playfield are ignored.
+
+  Should consider (each applies only when its condition holds; no game is
+  required to implement a technique whose condition it does not meet):
+  - Directional steering: when the player steers by direction, accept both
+    arrow keys and WASD, and pointer taps relative to the controlled entity.
+    Ignore a direct reversal when it would be immediately fatal, and buffer
+    a few quick turns so rapid input is not lost.
+  - Single-action control: when play centers on one repeated action, accept
+    it from click, tap, and several keys; make its effect consistent across
+    parameter settings; and after starting, hold a ready state until the
+    first action instead of exposing the player to hazards at once.
+  - Best score: when a game keeps score, keep the best score across resets
+    within the session.
+  - Automated player: when a game offers an automated player, expose it as a
+    clearly labeled toggle, ignore manual input while it is in control, and
+    consider optional toggles that visualize its plan.
+  - Adding objects: when players can add objects, provide a labeled button
+    with a keyboard shortcut that places them in the least crowded free area
+    and starts the game if it is idle; let a pointer click add an object at
+    that spot or act on the object under it; and provide a clear-all action
+    with its own key.
+  - Live customization: when a game exposes several tuning parameters, group
+    them as sliders with a grid of swatches for cosmetic choices, apply every
+    change during play, keep cosmetic choices free of gameplay effects, and
+    keep the current play fair as values change, for example by preserving
+    motion already in progress and leaving hazards too close to react to
+    unchanged.
+
+  Evidence requirements:
+  - An actual browser inspection report for the foundation fixture at
+    device pixel ratios 1 and 2, in wide and narrow layouts, confirming sharp
+    shapes, preserved aspect ratio, unchanged logical positions after
+    resizing, aligned playfield edges, readable controls, and no trails.
+  - Pointer mapping verified at the center and four corners of the playfield
+    after resizing, at device pixel ratios 1 and 2.
+  - For each game, a real-browser check of the controls its OSN names, plus
+    the layout checks above when that OSN requests them.
+
+  A human must be able to inspect the delivered artifact and judge whether the outcome holds.
+success_evidences:
+  - evidence_id: ev.direct.textual_snippet.1
+    kind: TEXTUAL_SNIPPET
+    direct: true
+    inspection_prompt: "The opening passage of the delivered outcome, where its intended subject appears"

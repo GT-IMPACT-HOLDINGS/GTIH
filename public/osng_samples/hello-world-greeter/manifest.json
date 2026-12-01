@@ -1,0 +1,9 @@
+{
+  "id": "hello-world-greeter",
+  "title": "Hello World",
+  "description": "A hello-world page that asks for a name and greets the person. Cites Bootstrap single-page standards and input safety.",
+  "glyph": "▣",
+  "root_osn_id": "b8e4f2a1-5c39-4d7e-9a16-2f8b6d0e31c5.osn",
+  "target_tool_profile": "software_coding_agent",
+  "medium": "software"
+}

@@ -20,11 +20,11 @@ This plugin is **stack-agnostic**: it implements whatever runtime, UI, and file 
 
 ## 2. Known divergence (Lexiom 1.3 SPA)
 
-- Runtime: `POST /lexiom13/build/prepare` + `POST /lexiom13/build/run` with software packager (`AGENT_PROMPT.md`, primary SPA tree + `BUILD_REPORT.md` when the agent completes).
+- Runtime: `POST /lexiom13/build/prepare` + `POST /lexiom13/build/run` with software packager (`AGENT_PROMPT.md`, `REQUIREMENTS.json`, primary SPA tree). Host writes deterministic `BUILD_REPORT.md` after finish.
 - Prepare also writes `EVIDENCE_PLAN.json` + `EVIDENCE_AGENT_PROMPT.md` (shared evidence hemisphere — see Build Plugin Contract §8).
 - Profile alias `static_spa_coding_agent` maps to this plugin.
 - **Current executor:** Virtualized Agent Loop with **`ca_location: browser_session`** + **`bolt_webcontainer`** (append-only OpenAI-compatible tool loop + GT3 ↔ OpenRouter ↔ Claude). On failure: structured errors/logs — no fake stubs or alternate executor.
-- **Known divergence:** Evidence auto-chain (Phase A / Option E host quote-span) and Phase B `bud` are implemented; `aider_docker` remains Follow-up executor capacity only. Host completion gates on primary HTML + referenced local assets, not on `BUILD_REPORT.md`.
+- **Known divergence:** Evidence auto-chain (Phase A / Host Evidence Pass (quote-span)) and Phase B `bud` are implemented; `aider_docker` remains Follow-up executor capacity only. Host completion gates on primary HTML + `FILE_PLAN.md` + referenced local assets. `BUILD_REPORT.md` is host-authored after finish (not an agent write obligation).
 - A build run must treat OSNs as the instruction source for the **artifact under `output_directory`**, not as a license to silently rewrite canonical OSN files outside that directory.
 - See [Appendix A](#appendix-a-reference-deployment-lexiom-13) for one Lexiom 1.3 deployment example only.
 
@@ -69,7 +69,7 @@ Write under `output_directory`:
 | Entry artifact(s) | As declared by root or code-discipline `output_spec` (e.g. `index.html`, `main.py`, `package.json`) |
 | Application modules | Supporting source files implied by included OSNs |
 | `FILE_PLAN.md` | Required when strategy is `outline_then_fill` |
-| `BUILD_REPORT.md` | Run metadata, inclusion list, gaps |
+| `BUILD_REPORT.md` | Host-written run metadata after finish (not authored by the builder agent) |
 
 **Default when unspecified:** a runnable static web client (`index.html` + script + stylesheet) is a reasonable fallback for Lexiom-style cockpit POCs, but the binding contract is always the compilation root and descendant `output_spec` text — not this default.
 
@@ -83,9 +83,9 @@ Software coding agent. Implements interaction, product, and implementation contr
 
 ## 4. Prompt package (software-specific)
 
-Assemble a **traversal protocol** per contract §9 (paths + strategy — not inlined OSN bodies). OSN field semantics and graph inter-relations come primarily from each file’s leading `#` comment header (+ `OSNG_Basics_README.md`).
+Prepare writes a host-built **`REQUIREMENTS.json`** from the walk plan (allowlisted fields only: `output_spec`, structural `graph`, `success_evidences`, in Standard → Root → descendant order). The builder prompt points at that packet; the agent must not rediscover `./osng/` before authoring. Large cones may use `mode: "paths_only"` (ordered snapshot paths to read once). The frozen `./osng/` snapshot remains available as read-only audit material.
 
-Coding rules once the agent opens YAML on disk:
+Coding rules once the agent consumes the packet (or opens a listed YAML path):
 
 1. **Draft-first / human governance** — Do not invent silent canonical mutation where OSNs require explicit approval.
 2. **Spatial / interaction contracts** — Honor layout and interaction OSNs (however labeled) when implementing user-facing behavior.
@@ -106,7 +106,7 @@ Prefer, when present and in-scope (after reading the OSN header):
 
 ### 4.2 Conflict precedence (when Concordance is unavailable)
 
-When discipline OSNs disagree, apply in order (record unresolved items in `BUILD_REPORT.md`):
+When discipline OSNs disagree, apply in order (mention unresolved items in the `finish` summary; the host report records run metadata):
 
 1. Standard ancestor invariants (governance, approval, evidence)
 2. Compilation root product outcome / in-scope list
@@ -123,7 +123,7 @@ The software builder receives exactly `list_files`, `read_file`, `write_file`, `
 - `osng/**`, `OSNG_Basics_README.md`, `HANDOFF.json`, `AGENT_PROMPT.md`, `EVIDENCE_PLAN.json`, `EVIDENCE_AGENT_PROMPT.md`, and `RUN_RESULT.json` are immutable.
 - `run_command` is limited to `node`, `npm`, and `npx`, with bounded duration and captured output; it must not provide a path or process escape from the workspace.
 - Reads, listings, model steps, tool actions, no-progress turns, per-result characters, and wall-clock time are bounded by the CA worker limits.
-- `finish` requests host validation; it is not success by declaration. The host must validate the configured entry artifact/primary HTML and its referenced local assets before `completed`; `BUILD_REPORT.md` remains a plugin-level success obligation.
+- `finish` requests host validation; it is not success by declaration. The host must validate the configured entry artifact/primary HTML, `FILE_PLAN.md`, and referenced local assets before `completed`. The host then writes deterministic `BUILD_REPORT.md`.
 - A model stop without `finish`, a disallowed tool call, exhausted budget, command failure chosen as terminal by the agent/host, or failed validation ends in an explicit non-success terminal state.
 
 ---
@@ -221,7 +221,7 @@ Discipline-scoped rebuilds when a prior Root shell already exists in the output 
 **Pass 3 — Reconcile (short):**
 1. Verify Root in/out of scope.
 2. Smoke-check scenarios implied by included `success_evidences`.
-3. Note gaps in `BUILD_REPORT.md`.
+3. Note gaps briefly in the `finish` summary (the host report records run metadata).
 
 **In-prompt vs on-demand**
 
@@ -274,7 +274,7 @@ When the agent should emit an explicit file plan before coding, or when the desc
 A run is structurally successful when:
 
 1. The agent called `finish`, syncOut completed, and entry artifact(s) declared in FILE_PLAN or Root `output_spec` run from `output_directory`.
-2. `BUILD_REPORT.md` lists included OSN ids, strategy id, and primary files written.
+2. Host-written `BUILD_REPORT.md` records run metadata (strategy, status, validation); the agent delivered `FILE_PLAN.md` and the primary software tree.
 3. Behavior respects Root out-of-scope constraints.
 4. User-visible requirements from Experience OSNs are present at least in minimal form.
 5. Implementation constraints from Implementation OSNs that are in-scope are reflected in the generated design.
@@ -288,7 +288,7 @@ Builder success above does not require the evidence pass to have completed; evid
 
 Shared contract: [Build Plugin Contract §8](Lexiom_1_3_Build_Plugin_Contract_1_0.md#8-evidence-collection-hemisphere). This plugin only adds capture hints:
 
-- Prefer excerpts from the **delivered tree** for `TEXTUAL_SNIPPET` (including legacy `direct_code_snippet`) — never OSN `output_spec` text.
+- Prefer excerpts from the **delivered tree** (`index.html` / modules) for direct `TEXTUAL_SNIPPET` (including legacy `direct_code_snippet`) — never OSN `output_spec` text, and never `RUN_TRACE.md` / smoke narrative as a substitute for direct proof.
 - Use browser / UI capture when feasible for `SCREEN-SHOT` / `VIDEO-CLIP` against the built entrypoint (e.g. static preview on the builds port).
 - If automated capture is unavailable, mark those targets `deferred` with a concrete human-capture procedure — do **not** invent media files.
 - Derivative briefs: write under `./evidences/` from delivered behavior + OSNG; never substitute them for missing direct evidence.
@@ -304,7 +304,7 @@ Profile mapping includes `software_coding_agent` and aliases such as `static_spa
 Remaining polish:
 1. Strategy picker UI as an explicit White Move.
 2. Stage delivered SUD via OSN `bud` + Center Bud mode — [../Lexiom_1_3_Center_Playfield_Build_Artifact_Review_UX_Spec_1_0.md](../Lexiom_1_3_Center_Playfield_Build_Artifact_Review_UX_Spec_1_0.md).
-3. Deliver and validate the append-only Real Bolt software loop per [Lexiom_1_3_Virtualized_Agent_Loop_1_0.md](Lexiom_1_3_Virtualized_Agent_Loop_1_0.md); evidence auto-chain is Phase A / Option E host quote-span; `bud` is Phase B (both implemented).
+3. Deliver and validate the append-only Real Bolt software loop per [Lexiom_1_3_Virtualized_Agent_Loop_1_0.md](Lexiom_1_3_Virtualized_Agent_Loop_1_0.md); evidence auto-chain is Phase A / Host Evidence Pass (quote-span); `bud` is Phase B (both implemented).
 
 ---
 
