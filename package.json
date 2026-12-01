@@ -18,6 +18,8 @@
     "test:odd:alignment-report": "node scripts/odd-alignment-report.mjs",
     "prehandoff:odd": "npm run test:odd:capture && npm run test:odd:alignment-report",
     "build:lexiom-13": "tsc -p public/gt2/Lexiom_1_3/tsconfig.json",
+    "build:ag-whiteboard": "node scripts/build-ag-whiteboard.mjs",
+    "test:ag-whiteboard": "npm run build:ag-whiteboard && node --test tests/ag-whiteboard.test.mjs",
     "test:lexiom13-agent": "node --test tests/lexiom13-agent-tool-loop.test.mjs tests/lexiom13-build-evidence.test.mjs tests/lexiom13-document-context-economy.test.mjs tests/lexiom13-build-two-step.test.mjs",
     "smoke:lexiom13-agent": "node scripts/smoke-lexiom13-bolt-tool-loop.mjs",
     "smoke:lexiom13-context-economy": "node scripts/smoke-lexiom13-document-context-economy.mjs"
@@ -39,6 +41,8 @@
   "devDependencies": {
     "@playwright/test": "^1.55.0",
     "archiver": "^7.0.1",
+    "bootstrap": "^5.3.3",
+    "esbuild": "^0.28.2",
     "typescript": "^5.7.3"
   }
 }

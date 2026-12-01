@@ -161,7 +161,7 @@ The exchange route is location/provider-agnostic: `CA → GT3 → destination { 
 
 ## 6. Sister plane (SUD)
 
-Where the player **runs the generated software** (WebContainer preview / OPFS / Center Bud) is orthogonal to `ca_location`. Evidence auto-chain (Phase A / Option E) is **host quote-span** after builder success — not a second browser CA Job. Bud persist + Center Bud (Phase B) write `bud` on the requesting OSN after overall success.
+Where the player **runs the generated software** (WebContainer preview / OPFS / Center Bud) is orthogonal to `ca_location`. Evidence auto-chain (Phase A / Host Evidence Pass) is **host quote-span** after builder success — not a second browser CA Job. Bud persist + Center Bud (Phase B) write `bud` on the requesting OSN after overall success.
 
 ---
 

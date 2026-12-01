@@ -54,7 +54,7 @@ This tree lives inside the GTIH repo; Tegria’s SPA lives in the sibling [`tegr
 
 - **Persistence:** the System Pack OSNG, focus, Expand/Edit mode and the last realized result (SUD + evidences, baseline for ▶) are saved in `localStorage` (`trh.session.v1`) and restored on load; deleting the root clears them. If storage is full, the SUD text is dropped and re-fetched on restore. `trh.welcomed.v1` marks the first visit as done.
 
-- **Software SUDs:** gallery samples may declare `medium: software`. Realization uses the software builder (Plan → Implement → Verify with fixed `smoke.mjs`). A completed software Outcome shows `verify ✓` (host re-ran smoke). Re-realize (▶) passes the previous `run_id` as `prior_run_id` so Hanuman patches the prior tree when possible. Preview opens in the result modal iframe.
+- **Software SUDs:** gallery samples may declare `medium: software`. Realization uses the software builder (Plan → Implement: `FILE_PLAN.md` and `index.html`). The host does not run a smoke test. Re-realize (▶) passes the previous `run_id` as `prior_run_id` so Hanuman patches the prior tree when possible. Preview opens in the result modal iframe.
 
 - Secondary: **propose only** (`proposeFromIntentUntilDone`, `max_descendants: 0` → single-OSN OSNG)
 

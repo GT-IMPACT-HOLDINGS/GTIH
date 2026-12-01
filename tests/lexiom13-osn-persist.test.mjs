@@ -14,7 +14,7 @@ import {
 
 function validOsn(id, parentIds = []) {
   return {
-    schema_version: 'osn/0.2',
+    schema_version: 'osn/0.3',
     id,
     file_name: id,
     node_type: parentIds.length ? 'discipline' : 'product',

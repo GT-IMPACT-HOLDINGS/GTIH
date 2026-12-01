@@ -94,6 +94,7 @@ test('evidence agent prompt is CA/Real Bolt protocol without Cursor manual steps
   assert.match(prompt, /inspection_prompt/);
   assert.match(prompt, /Aligning excerpts to the DoE narrative/);
   assert.match(prompt, /proving locus/);
+  assert.match(prompt, /prohibited-input probe/);
 });
 
 test('validateEvidenceManifestAfterSync requires full plan coverage', async () => {
@@ -522,6 +523,26 @@ test('software SCREEN-SHOT defers when Playwright browsers are missing', async (
   }
 });
 
+test('selectSoftwareInteractScenario routes greeting vs prohibited-input DoEs', async () => {
+  const { selectSoftwareInteractScenario } = await import(
+    '../lib/lexiom13EvidenceBrowserCapture.js'
+  );
+  assert.equal(
+    selectSoftwareInteractScenario(
+      "One screenshot showing prohibited input with a clear validation message indicating that the action was blocked."
+    ),
+    'prohibited_input'
+  );
+  assert.equal(
+    selectSoftwareInteractScenario(
+      "The delivered page after entering a name and submitting, showing the greeting 'Hello' followed by the entered name"
+    ),
+    'greeting'
+  );
+  assert.equal(selectSoftwareInteractScenario(''), 'greeting');
+  assert.equal(selectSoftwareInteractScenario('Show a block diagram of layout'), 'greeting');
+});
+
 test('software SCREEN-SHOT collects via host browser capture hook', async () => {
   const {
     collectEvidenceByQuoteSpans,
@@ -533,6 +554,23 @@ test('software SCREEN-SHOT collects via host browser capture hook', async () => 
 
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'lexiom13-ev-shot-'));
   const rel = 'evidences/soft.osn.ev.direct.screen_shot.1.v1.png';
+  await fsp.mkdir(path.join(root, 'osng'), { recursive: true });
+  await fsp.writeFile(
+    path.join(root, 'osng', 'soft.osn.yaml'),
+    [
+      'id: soft.osn',
+      'file_name: soft.osn',
+      'output_spec: |',
+      '  Hello',
+      'success_evidences:',
+      '  - evidence_id: ev.direct.screen_shot.1',
+      '    kind: SCREEN-SHOT',
+      '    direct: true',
+      '    inspection_prompt: "One screenshot showing prohibited input with a clear validation message indicating that the action was blocked."',
+      ''
+    ].join('\n'),
+    'utf8'
+  );
   await fsp.writeFile(
     path.join(root, EVIDENCE_PLAN_FILENAME),
     JSON.stringify({
@@ -544,6 +582,7 @@ test('software SCREEN-SHOT collects via host browser capture hook', async () => 
           evidence_id: 'ev.direct.screen_shot.1',
           kind: 'SCREEN-SHOT',
           direct: true,
+          snapshot_path: 'osng/soft.osn.yaml',
           expected_relative_path: rel
         }
       ]
@@ -556,15 +595,19 @@ test('software SCREEN-SHOT collects via host browser capture hook', async () => 
     'utf8'
   );
 
-  setEvidenceBrowserCaptureForTests(async ({ expectedRelativePath, outDir }) => {
-    const abs = path.join(outDir, ...String(expectedRelativePath).split('/'));
+  /** @type {object | null} */
+  let capturedArgs = null;
+  setEvidenceBrowserCaptureForTests(async (args) => {
+    capturedArgs = args;
+    const abs = path.join(args.outDir, ...String(args.expectedRelativePath).split('/'));
     await fsp.mkdir(path.dirname(abs), { recursive: true });
     await fsp.writeFile(abs, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), 'binary');
     return {
       ok: true,
-      artifact_path: expectedRelativePath,
+      artifact_path: args.expectedRelativePath,
       preview_url: 'http://127.0.0.1:8080/lexiom13/preview/soft/',
-      collected_by: 'host_browser_shot'
+      collected_by: 'host_browser_shot',
+      interact_scenario: 'prohibited_input'
     };
   });
   setEvidenceSpanCompleteChatForTests(async () => {
@@ -580,6 +623,7 @@ test('software SCREEN-SHOT collects via host browser capture hook', async () => 
     assert.equal(result.ok, true, result.detail || result.reason);
     assert.equal(result.summary.shot_targets, 1);
     assert.equal(result.summary.span_targets, 0);
+    assert.match(String(capturedArgs?.doeClaim || ''), /prohibited input/i);
     const st = await fsp.stat(path.join(root, ...rel.split('/')));
     assert.ok(st.size > 0);
     const manifest = JSON.parse(
@@ -587,6 +631,7 @@ test('software SCREEN-SHOT collects via host browser capture hook', async () => 
     );
     assert.equal(manifest.entries[0].status, 'collected');
     assert.equal(manifest.entries[0].collected_by, 'host_browser_shot');
+    assert.match(String(manifest.entries[0].notes || ''), /scenario=prohibited_input/);
   } finally {
     setEvidenceBrowserCaptureForTests(null);
     setEvidenceSpanCompleteChatForTests(null);

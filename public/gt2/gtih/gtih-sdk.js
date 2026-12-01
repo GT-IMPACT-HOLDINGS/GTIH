@@ -176,8 +176,9 @@
 
     /**
      * Start async propose Job. Returns immediately with ca_session for browser Hanuman.
-     * @param {{ intent?: string, narrative?: string, max_descendants?: number, sample_id?: string }} args
+     * @param {{ intent?: string, narrative?: string, max_descendants?: number, sample_id?: string, medium?: string }} args
      *   `sample_id` — public sample OSNG whose root the proposed root cites (standard ancestor).
+     *   `medium` — gallery medium hint when there is no cited sample (e.g. `software`).
      */
     async function proposeFromIntent(args) {
       var a = args || {};
@@ -192,7 +193,77 @@
       var body = { intent: intent, max_descendants: maxDesc };
       var sampleId = String(a.sample_id || '').trim();
       if (sampleId) body.sample_id = sampleId;
+      var medium = String(a.medium || '').trim();
+      if (medium) body.medium = medium;
       return jsonFetch('POST', '/lexiom13/osn/propose', body, openRouterHeaders());
+    }
+
+    /**
+     * Encode Blob/File/ArrayBuffer/Uint8Array to base64 (browser).
+     */
+    function bufferToBase64(buf) {
+      var bytes =
+        buf instanceof ArrayBuffer
+          ? new Uint8Array(buf)
+          : buf instanceof Uint8Array
+            ? buf
+            : null;
+      if (!bytes) throw new Error('zip must be Blob, File, ArrayBuffer, or Uint8Array');
+      var chunk = 0x8000;
+      var binary = '';
+      for (var i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(
+          null,
+          bytes.subarray(i, Math.min(i + chunk, bytes.length))
+        );
+      }
+      return btoa(binary);
+    }
+
+    async function zipArgsToBase64(args) {
+      var a = args || {};
+      if (typeof a.zip_base64 === 'string' && a.zip_base64.trim()) {
+        return {
+          zip_base64: a.zip_base64.trim(),
+          zip_filename: String(a.zip_filename || a.filename || 'upload.zip').trim() || 'upload.zip'
+        };
+      }
+      var zip = a.zip != null ? a.zip : a.file;
+      if (!zip) throw new Error('zip (Blob/File) or zip_base64 required');
+      var filename =
+        String(a.zip_filename || a.filename || (zip && zip.name) || 'upload.zip').trim() ||
+        'upload.zip';
+      var buf;
+      if (typeof Blob !== 'undefined' && zip instanceof Blob) {
+        buf = await zip.arrayBuffer();
+      } else if (zip instanceof ArrayBuffer || zip instanceof Uint8Array) {
+        buf = zip;
+      } else {
+        throw new Error('zip must be Blob, File, ArrayBuffer, Uint8Array, or zip_base64');
+      }
+      return { zip_base64: bufferToBase64(buf), zip_filename: filename };
+    }
+
+    /**
+     * Start async propose-from-codebase Job (zip → draft OSNG). Browser Hanuman labor.
+     * @param {{ zip?: Blob|File|ArrayBuffer|Uint8Array, zip_base64?: string, zip_filename?: string, medium?: string, owners?: string[] }} args
+     */
+    async function proposeFromCodebase(args) {
+      var packed = await zipArgsToBase64(args);
+      var body = {
+        zip_base64: packed.zip_base64,
+        zip_filename: packed.zip_filename
+      };
+      var medium = String((args && args.medium) || '').trim();
+      if (medium) body.medium = medium;
+      if (args && Array.isArray(args.owners)) {
+        body.owners = args.owners
+          .map(function (name) {
+            return String(name || '').trim();
+          })
+          .filter(Boolean);
+      }
+      return jsonFetch('POST', '/lexiom13/osn/propose-from-codebase', body, openRouterHeaders());
     }
 
     /** Public sample OSNG manifests ({ id, title, description, glyph, root_osn_id }). */
@@ -314,6 +385,74 @@
         await sleep(pollMs);
       }
       var timeoutErr = new Error('OSNG propose poll timeout');
+      timeoutErr.status = 504;
+      timeoutErr.debug = { phase: 'poll_timeout', run_id: started.run_id };
+      throw timeoutErr;
+    }
+
+    /**
+     * Convenience: zip → start → Hanuman labor → poll until ok/failed.
+     * Draft OSNG only (root + 2 children). Analysis — zip is not kept as SUD.
+     */
+    async function proposeFromCodebaseUntilDone(args, opts) {
+      var o = opts || {};
+      var started = await proposeFromCodebase(args);
+      if (o.onStatus) o.onStatus(started);
+      if (started && started.ca_session) {
+        try {
+          await serveProposeSession(started.ca_session, {
+            onLog: o.onLog,
+            onLaborEvent: o.onLaborEvent,
+            signal: o.signal
+          });
+        } catch (laborErr) {
+          var afterLabor = null;
+          try {
+            afterLabor = await getProposeStatus(started.run_id);
+          } catch (_e) {
+            afterLabor = null;
+          }
+          if (afterLabor && afterLabor.status === 'ok' && afterLabor.envelope) {
+            return afterLabor.envelope;
+          }
+          var fail = new Error(
+            (afterLabor && afterLabor.detail) ||
+              (laborErr && laborErr.message) ||
+              'Hanuman propose-from-codebase labor failed'
+          );
+          fail.status = 502;
+          fail.detail = afterLabor && afterLabor.detail;
+          fail.debug =
+            (afterLabor && afterLabor.debug) ||
+            {
+              phase: 'hanuman_labor',
+              error_message: laborErr && laborErr.message
+            };
+          fail.body = afterLabor;
+          throw fail;
+        }
+      }
+
+      var pollMs = typeof o.pollMs === 'number' ? o.pollMs : 1500;
+      var maxWaitMs = typeof o.maxWaitMs === 'number' ? o.maxWaitMs : 20 * 60 * 1000;
+      var t0 = Date.now();
+      while (Date.now() - t0 < maxWaitMs) {
+        var st = await getProposeStatus(started.run_id);
+        if (o.onStatus) o.onStatus(st);
+        if (st.status === 'ok' && st.envelope) {
+          return st.envelope;
+        }
+        if (st.status === 'failed') {
+          var err = new Error(st.detail || 'OSNG propose-from-codebase failed');
+          err.status = 502;
+          err.detail = st.detail;
+          err.debug = st.debug;
+          err.body = st;
+          throw err;
+        }
+        await sleep(pollMs);
+      }
+      var timeoutErr = new Error('OSNG propose-from-codebase poll timeout');
       timeoutErr.status = 504;
       timeoutErr.debug = { phase: 'poll_timeout', run_id: started.run_id };
       throw timeoutErr;
@@ -969,9 +1108,11 @@
     return {
       osng: {
         proposeFromIntent: proposeFromIntent,
+        proposeFromCodebase: proposeFromCodebase,
         listSamples: listSamples,
         getProposeStatus: getProposeStatus,
         proposeFromIntentUntilDone: proposeFromIntentUntilDone,
+        proposeFromCodebaseUntilDone: proposeFromCodebaseUntilDone,
         proposeThenRealizeUntilDone: proposeThenRealizeUntilDone
       },
       gt3: {

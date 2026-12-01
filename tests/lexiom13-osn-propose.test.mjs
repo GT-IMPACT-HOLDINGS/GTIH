@@ -21,6 +21,7 @@ import {
   OSNG_PROPOSER_PLUGIN_ID,
   OSNG_PROPOSAL_PRIMARY,
   OSNG_FINISHED_TOP_KEYS,
+  OSN_SCHEMA_VERSION,
   OSNG_FINISHED_GRAPH_KEYS,
   PROPOSE_SEED_ARTIFACT,
   PROPOSE_LENSES_ARTIFACT,
@@ -145,7 +146,8 @@ test('normalizeDraftOsn emits only finished-node allowlist keys', () => {
   );
   assert.deepEqual(Object.keys(osn).sort(), [...OSNG_FINISHED_TOP_KEYS].sort());
   assert.deepEqual(Object.keys(osn.graph).sort(), [...OSNG_FINISHED_GRAPH_KEYS].sort());
-  assert.equal(osn.title, undefined);
+  assert.equal(osn.schema_version, OSN_SCHEMA_VERSION);
+  assert.equal(osn.title, "Create a 'Hello World' HTML Page");
   assert.equal(osn.owner, DEFAULT_HANUMAN_OWNER);
   assert.equal(typeof osn.owner, 'string');
   assert.equal(osn.seed, undefined);
@@ -193,7 +195,7 @@ test('envelopeFromOsngProposalFile accepts valid single-node envelope', () => {
   assert.equal(envelope.meta, undefined);
   assert.equal(envelope.nodes[0].seed, undefined);
   assert.equal(envelope.nodes[0].thematic_lenses, undefined);
-  assert.equal(envelope.nodes[0].title, undefined);
+  assert.equal(envelope.nodes[0].title, 'CLI draft');
   assert.deepEqual(Object.keys(envelope.nodes[0]).sort(), [...OSNG_FINISHED_TOP_KEYS].sort());
 });
 
@@ -228,7 +230,7 @@ test('envelopeFromOsngProposalFile silently drops non-allowlisted keys and norma
   assert.match(ev.inspection_prompt, /how to join/);
   assert.equal(node.seed, undefined);
   assert.equal(node.thematic_lenses, undefined);
-  assert.equal(node.title, undefined);
+  assert.equal(node.title, 'Garden FAQ');
 });
 
 test('envelopeFromOsngProposalFile rejects malformed JSON without fallback', () => {
@@ -322,7 +324,8 @@ test('startLexiom13OsngPropose creates workspace + awaiting_browser ticket', asy
     assert.match(agentPrompt, new RegExp(PROPOSE_LENSES_ARTIFACT));
     assert.match(agentPrompt, /\{uuid\}\.osn/);
     assert.match(agentPrompt, /encode outcome words/);
-    assert.match(agentPrompt, /put `title`, `seed`/);
+    assert.match(agentPrompt, /put `seed`, `thematic_lenses`/);
+    assert.match(agentPrompt, /title: short human display label/);
     assert.match(agentPrompt, /finished node/);
     assert.doesNotMatch(agentPrompt, /NODE_QUESTIONS|open question/);
     const brief = JSON.parse(
@@ -369,7 +372,7 @@ const SAMPLE_ENVELOPE = {
   root_osn_id: 'a1b2c3d4-e5f6-4780-abcd-ef1234567890.osn',
   nodes: [
     {
-      schema_version: 'osn/0.2',
+      schema_version: 'osn/0.3',
       id: 'a1b2c3d4-e5f6-4780-abcd-ef1234567890.osn',
       file_name: 'a1b2c3d4-e5f6-4780-abcd-ef1234567890.osn',
       owner: 'Ram',
@@ -402,6 +405,9 @@ test('buildModalChatAgentPrompt lineage vs edit contracts', () => {
   assert.match(lineage, /lineage_readonly/);
   assert.match(lineage, /only file you write/);
   assert.match(lineage, /Do \*\*not\*\* write `OSNG_PROPOSAL\.json`/);
+  assert.match(lineage, /fidelity/i);
+  assert.match(lineage, /at most 60 words/i);
+  assert.match(lineage, /human `title`/);
   assert.match(lineage, new RegExp(MODAL_CHAT_FOCUS_CONTENT));
   assert.match(lineage, new RegExp(MODAL_CHAT_REPLY));
   assert.doesNotMatch(lineage, /edit_osng \(mandatory\)/);
@@ -417,6 +423,8 @@ test('buildModalChatAgentPrompt lineage vs edit contracts', () => {
   assert.match(edit, /revise the draft OSNG|PRIOR_OSNG\.json/);
   assert.match(edit, new RegExp(MODAL_CHAT_REPLY));
   assert.match(edit, /already holds a copy/);
+  assert.match(edit, /at most 60 words/i);
+  assert.match(edit, /human `title`/);
   assert.doesNotMatch(edit, /only file you write/);
   assert.doesNotMatch(edit, /main target/);
   assert.match(edit, /\*\*delta\*\* on top of its ancestors/);
@@ -442,7 +450,7 @@ test('finalizeModalChatResult (edit) accepts a multi-node revised tree and keeps
     const childId = makeHanumanOsnId();
     const draftGrandId = makeHanumanOsnId();
     const node = (id, parents, children, spec) => ({
-      schema_version: 'osn/0.2',
+      schema_version: 'osn/0.3',
       id,
       file_name: id,
       owner: 'Ram',
@@ -700,7 +708,7 @@ test('singleDirectEvidence keeps exactly one direct evidence per OSN', () => {
 function makeChild(parentId, spec) {
   const id = makeHanumanOsnId();
   return {
-    schema_version: 'osn/0.2',
+    schema_version: 'osn/0.3',
     id,
     file_name: id,
     owner: 'Ram',

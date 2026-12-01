@@ -55,6 +55,7 @@ import {
 } from './lib/lexiom13OsnPersist.js';
 import {
   startLexiom13OsngPropose,
+  startLexiom13OsngProposeFromCodebase,
   readLexiom13OsngProposeStatus,
   reportLexiom13OsngProposeSession,
   OSNG_PROPOSER_PLUGIN_ID
@@ -93,6 +94,14 @@ import {
   resolveEvidenceArtifactFile
 } from './lib/lexiom13EvidenceCockpitSync.js';
 import { listOsngSamples } from './lib/osngSamples.js';
+import {
+  listStorePackages,
+  getStorePackage,
+  listStorePackageOsns,
+  readStoreOsnYaml,
+  buildStoreGarden,
+  getStoreVolume
+} from './lib/osngStore.js';
 import {
   resolveBudArtifactFile,
   resolveBudPreviewFile
@@ -298,6 +307,7 @@ const app = express();
 // Larger body for append-only CA tool history; product routes keep 1mb.
 app.use('/v1', express.json({ limit: '8mb' }));
 app.use('/lexiom13/build/session', express.json({ limit: '12mb' }));
+app.use('/lexiom13/osn/propose-from-codebase', express.json({ limit: '8mb' }));
 app.use(express.json({ limit: '1mb' }));
 // Lexiom 1.4 CORS must run before global cors() so OPTIONS is not answered with *.
 app.use('/lexiom14', (req, res, next) => {
@@ -1286,6 +1296,39 @@ app.post('/lexiom13/osn/propose', async (req, res) => {
   }
 });
 
+// GTIH brick: uploaded zip → proposed OSNG via browser Hanuman (async CA; draft only).
+app.post('/lexiom13/osn/propose-from-codebase', async (req, res) => {
+  try {
+    const headerKey = String(req.get('X-GT3-OpenRouter-Key') || '').trim();
+    if (!(GT3_LEXIOM_AGENT_KEY || OPENROUTER_API_KEY || headerKey)) {
+      return res.status(503).json({
+        detail:
+          'OSNG propose-from-codebase (Hanuman) requires GT3_LEXIOM_AGENT_KEY or OPENROUTER_API_KEY (or X-GT3-OpenRouter-Key).',
+        debug: {
+          phase: 'agent_key_missing',
+          labor: 'hanuman_browser_ca',
+          mode: 'propose_from_codebase'
+        }
+      });
+    }
+    const result = await startLexiom13OsngProposeFromCodebase(__dirname, req.body || {}, {});
+    return res.json(result);
+  } catch (e) {
+    const status = e && e.statusCode ? e.statusCode : 500;
+    if (status >= 500) {
+      console.error('lexiom13_osn_propose_from_codebase_start_failed', e);
+    }
+    return res.status(status).json({
+      detail: e && e.message ? e.message : 'Failed to start OSNG propose-from-codebase',
+      debug: (e && e.debug) || {
+        phase: 'unhandled',
+        error_name: e && e.name ? e.name : undefined,
+        error_message: e && e.message ? e.message : String(e)
+      }
+    });
+  }
+});
+
 app.get('/lexiom13/osn/propose/status/:runId', async (req, res) => {
   try {
     const result = await readLexiom13OsngProposeStatus(__dirname, req.params.runId);
@@ -1486,6 +1529,75 @@ app.get('/lexiom13/osng-samples', async (_req, res) => {
   }
 });
 
+// Portable OSNG Store (read-only v1). Independent of /lexiom13 for Tegria-Server migration.
+function sendStoreError(res, e, logLabel) {
+  const status = e && e.statusCode ? e.statusCode : 500;
+  if (status >= 500) console.error(logLabel, e);
+  return res.status(status).json({
+    detail: e && e.message ? e.message : 'OSNG store request failed',
+    debug: e && e.debug ? e.debug : undefined
+  });
+}
+
+app.get('/tegria/v1/osng-store/packages', async (_req, res) => {
+  try {
+    const packages = await listStorePackages(STATIC_ROOT);
+    return res.json({ status: 'ok', packages });
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_packages_failed');
+  }
+});
+
+app.get('/tegria/v1/osng-store/packages/:packageId', async (req, res) => {
+  try {
+    const pkg = await getStorePackage(STATIC_ROOT, req.params.packageId);
+    return res.json({ status: 'ok', package: pkg });
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_package_failed');
+  }
+});
+
+app.get('/tegria/v1/osng-store/packages/:packageId/osns', async (req, res) => {
+  try {
+    const body = await listStorePackageOsns(STATIC_ROOT, req.params.packageId);
+    return res.json({ status: 'ok', ...body });
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_package_osns_failed');
+  }
+});
+
+app.get('/tegria/v1/osng-store/packages/:packageId/osns/:osnId', async (req, res) => {
+  try {
+    const yamlText = await readStoreOsnYaml(
+      STATIC_ROOT,
+      req.params.packageId,
+      req.params.osnId
+    );
+    res.setHeader('Content-Type', 'application/yaml; charset=utf-8');
+    return res.status(200).send(yamlText);
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_osn_yaml_failed');
+  }
+});
+
+app.get('/tegria/v1/osng-store/garden', async (_req, res) => {
+  try {
+    const garden = await buildStoreGarden(STATIC_ROOT);
+    return res.json(garden);
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_garden_failed');
+  }
+});
+
+app.get('/tegria/v1/osng-store/volumes/:volumeRootId', async (req, res) => {
+  try {
+    const volume = await getStoreVolume(STATIC_ROOT, req.params.volumeRootId);
+    return res.json(volume);
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_volume_failed');
+  }
+});
+
 // Lexiom 1.3 evidence cockpit sync: Focus-closure collections + safe artifact serve.
 app.get('/lexiom13/evidence/collections', async (req, res) => {
   try {
@@ -1524,6 +1636,8 @@ app.get('/lexiom13/evidence/artifact/:runId/*', async (req, res) => {
       })
       .filter(Boolean);
     const abs = await resolveEvidenceArtifactFile(__dirname, runId, parts);
+    // Tegria is COEP require-corp on another origin; existing artifacts must opt in.
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     return res.sendFile(abs);
   } catch (e) {
     const status = e && e.statusCode ? e.statusCode : 500;
@@ -1537,12 +1651,13 @@ app.get('/lexiom13/evidence/artifact/:runId/*', async (req, res) => {
 });
 
 // Lexiom 1.3 Bud Center hosts (Phase B): product-port preview + document artifact.
-// TRH (and Lexiom 1.3) are COEP require-corp. Embedded preview documents must send
+// TRH and Tegria are COEP require-corp. Embedded preview documents must send
 // COEP themselves or Chromium blanks the iframe. credentialless lets SPA CDN assets
-// load without CORP; CORP same-origin opts the response into COEP parents.
+// load without CORP. CORP cross-origin opts the response into both same-origin
+// parents (TRH on this host) and foreign COEP parents (Tegria on another port).
 function lexiom13BudPreviewIsolation(req, res, next) {
   res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
-  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   next();
 }
 app.use('/lexiom13/preview', lexiom13BudPreviewIsolation);

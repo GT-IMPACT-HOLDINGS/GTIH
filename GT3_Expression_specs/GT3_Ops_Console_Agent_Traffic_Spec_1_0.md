@@ -1,6 +1,6 @@
 # GT3 Ops Console — Agent Traffic Observability (v1.0)
 
-**Status:** Spec — bringup (browser WebContainer CA + broker), `/v1` broker + Ops AGENT lane, builder `/run` (`bolt_webcontainer` + `ca_location: browser_session`), evidence auto-chain (Option E), and Bud / `bud_written` (Step 5 Phase B) are implemented  
+**Status:** Spec — bringup (browser WebContainer CA + broker), `/v1` broker + Ops AGENT lane, builder `/run` (`bolt_webcontainer` + `ca_location: browser_session`), evidence auto-chain (Host Evidence Pass), and Bud / `bud_written` (Step 5 Phase B) are implemented  
 **Audience:** GT3 server authors, ops operators, Lexiom 1.3 agent-runtime integrators  
 **Applies to:** GT3 LM Ops Console (`public/gt3/gt3.html`) and the server surfaces it already polls (`GET /ops/summary`, `GET /inferences`, ledger/logs)  
 **Companions:**

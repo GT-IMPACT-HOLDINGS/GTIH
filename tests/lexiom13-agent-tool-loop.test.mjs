@@ -14,6 +14,7 @@ import {
 } from '../public/gt2/Lexiom_1_3/ca/sealedOsngBounds.js';
 import {
   assertWritableArtifactPath,
+  normalizeRelPath,
   promoteSessionArtifacts,
   stageSessionArtifacts,
   validatePrimaryAfterSync
@@ -282,14 +283,30 @@ test('tool loop rejects malformed calls, exhausted actions, cancellation, and wa
 });
 
 test('workspace path policy rejects traversal and immutable variants', () => {
-  for (const value of ['../x', './osng/x', 'osng\\x', 'C:/x', '/x', 'a//b']) {
+  for (const value of ['../x', 'osng\\x', 'C:/x', '/x', 'a//b', 'a/./b', './../x']) {
     assert.throws(() => normalizeWorkspacePath(value));
+    assert.throws(() => normalizeRelPath(value));
   }
-  for (const value of ['osng/x.yaml', 'OSNG/x.yaml', 'HANDOFF.json', 'run_result.json']) {
+  assert.equal(normalizeWorkspacePath('./osng/x.yaml'), 'osng/x.yaml');
+  assert.equal(normalizeWorkspacePath('./OSNG_Basics_README.md'), 'OSNG_Basics_README.md');
+  assert.equal(normalizeWorkspacePath('.', { allowRoot: true }), '');
+  assert.equal(normalizeWorkspacePath('./', { allowRoot: true }), '');
+  assert.throws(() => normalizeWorkspacePath('.'));
+  assert.equal(normalizeRelPath('./style.css'), 'style.css');
+  assert.equal(normalizeRelPath('.', { allowRoot: true }), '');
+  for (const value of [
+    'osng/x.yaml',
+    'OSNG/x.yaml',
+    'HANDOFF.json',
+    'REQUIREMENTS.json',
+    'run_result.json',
+    './osng/x.yaml'
+  ]) {
     assert.throws(() => assertWritablePath(value));
     assert.throws(() => assertWritableArtifactPath(value));
   }
   assert.equal(assertWritablePath('assets/app.js'), 'assets/app.js');
+  assert.equal(assertWritablePath('./assets/app.js'), 'assets/app.js');
 });
 
 test('staged document validates before promotion and preserves control files', async () => {

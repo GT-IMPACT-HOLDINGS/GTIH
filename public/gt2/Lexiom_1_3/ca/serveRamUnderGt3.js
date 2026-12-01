@@ -408,10 +408,11 @@ function iSpeakTheSystemVowForThisBuild(
       'Lexiom shape: success_evidences as objects { evidence_id, kind: "TEXTUAL_SNIPPET", direct: true, inspection_prompt } — never type/description/snippet dialects.',
       DIRECT_EVIDENCE_VOW,
       'If CITED_OSNG.json exists, it is an inherited standard-ancestor cone: read it first; set root output_spec to the exact text of INTENT.md (no lens fold); use seed/lenses only to define the one success evidence that attests the intent on top of the cone; graph.standard_ancestor_osn_ids cites the cone root as AGENT_PROMPT.md says.',
-      'Finished OSNG_PROPOSAL.json nodes may contain only: schema_version, id, file_name, owner, graph (parent/child/standard_ancestor ids), output_spec, success_evidences.',
+      'Finished OSNG_PROPOSAL.json nodes may contain only: schema_version, id, file_name, title, owner, graph (parent/child/standard_ancestor ids), output_spec, success_evidences.',
       'id and file_name must be opaque `{uuid}.osn` (not path-shaped, not outcome words). root_osn_id matches that id.',
+      'title is a short human display label (required). Keep it stable across edits unless Ram asks to rename.',
       'owner must be the simple string "Ram" (or another short display name) — never an object with raised_by/laborer/authority. Do not repeat owner/ceremony names inside output_spec or evidences.',
-      'Do not put title, seed, thematic_lenses, node_type, discipline, or compilation on the finished node.',
+      'Do not put seed, thematic_lenses, node_type, discipline, or compilation on the finished node.',
       'Do not write document.md or index.html. Do not rewrite INTENT.md or PROPOSE_BRIEF.json.',
       'Call finish only when OSNG_PROPOSAL.json is complete and valid JSON.'
     ].join('\n');
@@ -421,20 +422,23 @@ function iSpeakTheSystemVowForThisBuild(
     'Use only the supplied structured tools. Prose cannot read or change the workspace.',
     isDocument
       ? 'Document mode uses BUILD_PLAN plus immutable per-node JSON under ./nodes/ and SOURCE_MAP. Read only the node keys assigned to the current phase.'
-      : 'Inspect the frozen OSNG snapshot with list_files and read_file before authoring. Treat ./osng/ as read-only source material.',
+      : 'Software mode: the host already wrote REQUIREMENTS.json from the frozen OSNG. Consume that packet; do not rediscover ./osng/ with list_files/read_file before authoring. Do not read OSNG_Basics_README.md on the happy path. Treat ./osng/ as read-only audit material.',
     'Use write_file for complete artifact contents.',
     `Primary deliverable path: ${primary}`,
     isDocument
       ? 'Write phase artifacts only (OUTLINE.md or the assigned sections/*.md). Host assembly owns document.md unless a reconcile phase asks otherwise. Reader-facing prose must contain ZERO OSN ids, .osn.yaml paths, output_spec, success_evidences, or build meta.'
       : [
-          'Software mode: follow AGENT_PROMPT.md Plan → Implement → Verify.',
-          'Write FILE_PLAN.md, then index.html (+ assets), then workspace-root smoke.mjs; run `node smoke.mjs` via run_command; write RUN_TRACE.md from the actual result; then finish.',
+          'Software mode: follow AGENT_PROMPT.md Plan → Implement.',
+          'Read REQUIREMENTS.json (or the paths it names when mode is paths_only), write FILE_PLAN.md, then index.html (+ assets), then finish.',
+          'Do not read OSNG_Basics_README.md unless a requirements-packet field is missing or incomplete.',
+          'After the implement writes, the next tool call is finish — do not list_files or re-read files you just wrote to confirm.',
+          'Do not write smoke.mjs, RUN_TRACE.md, or BUILD_REPORT.md, and do not run a smoke test. The host writes BUILD_REPORT.md after finish.',
           'Prefer simple static HTML/JS/CSS unless the OSNG requires more. Keep Node-importable logic free of document/window at import time when FILE_PLAN names a logic module.',
-          'Consult GT3 with architecture-first questions; report only what was actually run in RUN_TRACE.md.'
+          'Consult GT3 with architecture-first questions.'
         ].join(' '),
     isDocument
       ? 'Submit the required phase artifact with write_file; the host validates and completes the phase atomically.'
-      : 'Call finish only when index.html, FILE_PLAN.md, smoke.mjs, and RUN_TRACE.md are ready and smoke exited 0.'
+      : 'Call finish as soon as index.html and FILE_PLAN.md are written. Do not list or re-read to confirm. Do not write BUILD_REPORT.md or run a smoke test.'
   ].join('\n');
 }
 

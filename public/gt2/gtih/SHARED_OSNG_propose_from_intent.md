@@ -87,14 +87,15 @@ gtih.osng.proposeFromIntentUntilDone(args, { onLog?, onStatus? }): Promise<{
 
 Enough for Tegria `DocumentView` / TRH structure rail / Lexiom-shaped future — **finished proposition keys only**:
 
-- `schema_version: "osn/0.2"`
+- `schema_version: "osn/0.3"` — finished draft schema; **0.3** adds required display `title` (0.2 nodes without `title` remain readable for legacy Lexiom garden YAML).
 - `id`, `file_name`, `owner` — Hanuman draft `id` / `file_name` are opaque `{uuid}.osn` (not path-shaped). `owner` is a simple string (default `"Ram"`). Canon Lexiom garden ids / richer `owner` objects stay on disk for Lexiom 1.3 UX.
+- `title` — short human display label for cockpits / garden (required on 0.3; preserve across edits unless the user asks to rename).
 - `output_spec`, `success_evidences`
 - `graph.parent_osn_ids`, `graph.child_osn_ids`, `graph.standard_ancestor_osn_ids` (empty or self-consistent for single node)
 
-**No `title`** on finished Hanuman nodes (silently dropped). Document outline / cluster labels use OSN `id`.
+Document outline / cluster labels prefer `title`, then a short `output_spec` heading, then OSN `id`.
 
-**Mandatory propose method** (mid-method labor, not finished fields): seed from `INTENT.md` → exactly 3 thematic lenses → fold into `output_spec` → then evidences. Host keeps mid-method scratch under `builds/lexiom13-propose/<runId>/` as `SEED.md` and `THEMATIC_LENSES.json`. Finished `OSNG_PROPOSAL.json` nodes must not carry `title`, `seed`, `thematic_lenses`, `compilation`, `node_type`, etc.; normalize silently drops extras.
+**Mandatory propose method** (mid-method labor, not finished fields): seed from `INTENT.md` → exactly 3 thematic lenses → fold into `output_spec` → then evidences. Host keeps mid-method scratch under `builds/lexiom13-propose/<runId>/` as `SEED.md` and `THEMATIC_LENSES.json`. Finished `OSNG_PROPOSAL.json` nodes must not carry `seed`, `thematic_lenses`, `compilation`, `node_type`, etc.; normalize silently drops those extras while keeping `title`.
 
 **SUD realize LM surface:** only `output_spec`, `success_evidences`, and structural `graph` (plus short keys for routing).
 
