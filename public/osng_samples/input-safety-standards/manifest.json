@@ -1,0 +1,9 @@
+{
+  "id": "input-safety-standards",
+  "title": "Input safety",
+  "description": "Standard for treating user input as data: validate before every action that uses or exports it, and block prohibited input with a clear message.",
+  "glyph": "▣",
+  "root_osn_id": "a7c3e1d4-6b28-4f9a-8d55-1e0c4b7a92f6.osn",
+  "target_tool_profile": "software_coding_agent",
+  "medium": "software"
+}

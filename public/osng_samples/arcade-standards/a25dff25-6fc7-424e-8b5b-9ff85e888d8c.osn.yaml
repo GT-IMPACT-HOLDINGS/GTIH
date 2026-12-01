@@ -1,0 +1,65 @@
+schema_version: osn/0.3
+id: a25dff25-6fc7-424e-8b5b-9ff85e888d8c.osn
+file_name: a25dff25-6fc7-424e-8b5b-9ff85e888d8c.osn
+title: Standards
+owner: Ram
+graph:
+  parent_osn_ids: []
+  child_osn_ids:
+    - edeb1ad9-4318-45ee-90bd-974597750c6b.osn
+    - 155482d6-e467-4c88-a6a4-06ddbe9e79df.osn
+  standard_ancestor_osn_ids: []
+output_spec: |
+  Deliver a System Under Development (SUD) that realizes the following outcome:
+
+  Standards
+
+  Shared standards for self-contained browser arcade games. They apply to
+  every game OSN that lists this node among its standard ancestors, together
+  with this node's children, User Experience and Coding. A game satisfies all
+  three nodes; its own OSN adds only what is specific to that game.
+
+  Requirements:
+  - Deliver each game as one self-contained HTML file with inline JavaScript
+    and CSS, without external dependencies, network requests, or a build step.
+  - Build every game on one reusable foundation made of three modules: a
+    runtime module (state, lifecycle, timing), a rendering module (canvas,
+    layout, drawing), and an input module (controls, parameters, keyboard,
+    pointer), plus a shared page layout of a play stage and a control panel
+    with its stylesheet. A game reuses the three modules and the panel and
+    stage unchanged from the games that preceded it, and registers every
+    control, parameter, and action through the input module.
+  - The foundation must not hard-code any game: it names no game title,
+    character, or theme and contains no game-specific rule.
+  - Each game OSN supplies its exact rules: playfield and initial entities,
+    movement, collision responses, scoring, victory and failure conditions,
+    parameter definitions and ranges, action bindings, and game-specific
+    success evidence.
+  - Replaying the same initial state, random seed, and inputs assigned to
+    simulation steps reproduces the same state after the same number of
+    steps within the same runtime.
+  - A new game joins by citing this node as a standard ancestor. The
+    standards nodes are not edited to name or accommodate a specific game;
+    a technique worth reusing is added as conditional guidance without
+    referring to the game that demonstrated it.
+
+  Evidence requirements:
+  - Evidence statements are requirements to be met, not claims that they
+    have been met. Report only actual execution and inspection results;
+    never invent timing, performance, or cost figures.
+  - Keep runtime measurements such as frame intervals separate from agent
+    generation latency and cost.
+  - Verify the foundation with fixtures that register their own behavior
+    through the common interfaces without modifying the three modules, and
+    record fixture evidence separately from any game's acceptance evidence.
+  - For every game after the first, show that the three foundation modules
+    and the panel stylesheet are byte-identical to those of the earlier games.
+  - A game's acceptance evidence combines the checks named in its own OSN
+    with the per-game checks named in User Experience and Coding.
+
+  A human must be able to inspect the delivered artifact and judge whether the outcome holds.
+success_evidences:
+  - evidence_id: ev.direct.textual_snippet.1
+    kind: TEXTUAL_SNIPPET
+    direct: true
+    inspection_prompt: "The opening passage of the delivered outcome, where its intended subject appears"

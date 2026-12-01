@@ -1,0 +1,50 @@
+schema_version: osn/0.3
+id: 7c465f96-2323-4fa8-8345-7ee4d63c5966.osn
+file_name: 7c465f96-2323-4fa8-8345-7ee4d63c5966.osn
+title: Flappy
+owner: Ram
+graph:
+  parent_osn_ids: []
+  child_osn_ids: []
+  standard_ancestor_osn_ids:
+    - a25dff25-6fc7-424e-8b5b-9ff85e888d8c.osn
+output_spec: |
+  Deliver a System Under Development (SUD) that realizes the following outcome:
+
+  Flappy
+
+  Flappy Bird with a customization matrix, implemented in flappy.html.
+
+  Requirements:
+  - The ground is at 540; a bird at a fixed horizontal position falls under
+    gravity.
+  - The flap is the single action, also bound to Up arrow, W, and Enter; one
+    flap lifts the bird about 72 units.
+  - Pipes 84 units wide arrive every 300 units with a random, reachable gap
+    center. Passing a pipe scores one point.
+  - Touching a pipe makes the bird fall to the ground, and touching the
+    ground ends the run; the top edge only stops the bird.
+  - Customization: sliders for gravity (500 to 3000), pipe gap (110 to 260),
+    and pipe speed (120 to 400), and eight skin color swatches in a 4 by 2
+    grid. A gap change resizes only pipes more than 180 units ahead of the
+    bird.
+
+  Evidence requirements:
+  - Flap height constant across gravity settings, and gravity changes
+    applying on the next step.
+  - Pipe spacing, reachable gap shifts, scoring, and crashes.
+  - An automated player completing 40 pipes in each of the 27 combinations
+    of three gravity, gap, and speed settings, and 120 pipes while all
+    settings change every 2.5 seconds.
+  - Skin changes leaving the simulation identical.
+  - Replays also matching at different frame rates.
+  - A real-browser check of layouts at pixel ratios 1 and 2, flapping, the
+    sliders, swatch selection with the bird drawn in the chosen color, game
+    over and restart, and frame intervals.
+
+  A human must be able to inspect the delivered artifact and judge whether the outcome holds.
+success_evidences:
+  - evidence_id: ev.direct.textual_snippet.1
+    kind: TEXTUAL_SNIPPET
+    direct: true
+    inspection_prompt: "The opening passage of the delivered outcome, where its intended subject appears"
