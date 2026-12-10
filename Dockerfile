@@ -10,14 +10,17 @@ WORKDIR /app
 # 4. Copy dependency files first (optimizes Docker layer caching)
 COPY package*.json ./
 
+# 7. Copy the rest of your application code
+COPY . .
+
+# 5. Copy the rest of your application code
+#COPY scripts/ ./scripts/
+
 # 5. Install Node dependencies
 RUN npm install
 
 # 6. Install Chromium AND its required Linux system libraries during the image build
 RUN npx playwright install --with-deps chromium
-
-# 7. Copy the rest of your application code
-COPY . .
 
 # 8. Grant the non-root 'node' user ownership of both the app and browser folders
 RUN chown -R node:node /app /ms-playwright
