@@ -1,0 +1,47 @@
+schema_version: osn/0.3
+id: 9b1e326a-430d-4f19-94ea-0ebf70899c7d.osn
+file_name: 9b1e326a-430d-4f19-94ea-0ebf70899c7d.osn
+title: Physics
+owner: Ram
+graph:
+  parent_osn_ids: []
+  child_osn_ids: []
+  standard_ancestor_osn_ids:
+    - a25dff25-6fc7-424e-8b5b-9ff85e888d8c.osn
+output_spec: |
+  Deliver a System Under Development (SUD) that realizes the following outcome:
+
+  Physics
+
+  A 2D rigid-body physics playground, implemented in physics.html.
+
+  Requirements:
+  - Rectangular blocks translate and rotate inside a playfield whose edges
+    are static walls. Each fixed step runs two substeps of rigid-body
+    contact, and piles come to rest.
+  - Sliders: gravity strength (0 to 2000 units per second squared), gravity
+    direction, block elasticity (block-on-block, 0 to 1), wall elasticity
+    (0 to 1), and friction.
+  - A Spawn 9 blocks button (key N) drops a three by three batch near the
+    top. A click on a block pokes it upward. Clear blocks (key C) removes
+    all blocks.
+  - Block count is capped at 180.
+  - A toggle shows contact points and normals.
+
+  Evidence requirements:
+  - Correct contact generation, and one Spawn 9 blocks press adding exactly
+    nine blocks.
+  - Single batches and multi-batch piles settling at rest inside the
+    playfield.
+  - The physical plausibility checks for both wall and block elasticity.
+  - Gravity changes applying on the next step, and the block cap.
+  - Replays also matching at different frame rates.
+  - A real-browser check of layouts at pixel ratios 1 and 2, the controls
+    above, pointer mapping, and frame intervals with a large pile.
+
+  A human must be able to inspect the delivered artifact and judge whether the outcome holds.
+success_evidences:
+  - evidence_id: ev.direct.textual_snippet.1
+    kind: TEXTUAL_SNIPPET
+    direct: true
+    inspection_prompt: "The opening passage of the delivered outcome, where its intended subject appears"

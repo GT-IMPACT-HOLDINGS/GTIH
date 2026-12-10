@@ -1,0 +1,18 @@
+schema_version: osn/0.3
+id: b8e4f2a1-5c39-4d7e-9a16-2f8b6d0e31c5.osn
+file_name: b8e4f2a1-5c39-4d7e-9a16-2f8b6d0e31c5.osn
+title: Hello World
+owner: Thor
+graph:
+  parent_osn_ids: []
+  child_osn_ids: []
+  standard_ancestor_osn_ids:
+    - 0de20945-1811-41d4-b30a-7958bd6068a7.osn
+    - a7c3e1d4-6b28-4f9a-8d55-1e0c4b7a92f6.osn
+output_spec: |
+  a "hello world" page, in blue and green colors, which ask for the name of the user, and then print, "Hello" followed by the name of the user which it got :)
+success_evidences:
+  - evidence_id: ev.direct.screen_shot.1
+    kind: SCREEN-SHOT
+    direct: true
+    inspection_prompt: "The delivered page after entering a name and submitting, showing the greeting 'Hello' followed by the entered name, with blue and green colors applied to the form and greeting display"

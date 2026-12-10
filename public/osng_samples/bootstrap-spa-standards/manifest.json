@@ -1,0 +1,9 @@
+{
+  "id": "bootstrap-spa-standards",
+  "title": "Bootstrap single-page standards",
+  "description": "Standards for single-page HTML apps that use Bootstrap from a CDN: layout landmarks, accessibility, theming, and a declared component inventory. Citing apps collect a SCREEN-SHOT of the running page (e.g. greeting after submit) as the root DoE.",
+  "glyph": "▣",
+  "root_osn_id": "0de20945-1811-41d4-b30a-7958bd6068a7.osn",
+  "target_tool_profile": "software_coding_agent",
+  "medium": "software"
+}

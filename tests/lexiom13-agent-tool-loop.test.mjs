@@ -14,6 +14,7 @@ import {
 } from '../public/gt2/Lexiom_1_3/ca/sealedOsngBounds.js';
 import {
   assertWritableArtifactPath,
+  normalizeRelPath,
   promoteSessionArtifacts,
   stageSessionArtifacts,
   validatePrimaryAfterSync
@@ -282,14 +283,30 @@ test('tool loop rejects malformed calls, exhausted actions, cancellation, and wa
 });
 
 test('workspace path policy rejects traversal and immutable variants', () => {
-  for (const value of ['../x', './osng/x', 'osng\\x', 'C:/x', '/x', 'a//b']) {
+  for (const value of ['../x', 'osng\\x', 'C:/x', '/x', 'a//b', 'a/./b', './../x']) {
     assert.throws(() => normalizeWorkspacePath(value));
+    assert.throws(() => normalizeRelPath(value));
   }
-  for (const value of ['osng/x.yaml', 'OSNG/x.yaml', 'HANDOFF.json', 'run_result.json']) {
+  assert.equal(normalizeWorkspacePath('./osng/x.yaml'), 'osng/x.yaml');
+  assert.equal(normalizeWorkspacePath('./OSNG_Basics_README.md'), 'OSNG_Basics_README.md');
+  assert.equal(normalizeWorkspacePath('.', { allowRoot: true }), '');
+  assert.equal(normalizeWorkspacePath('./', { allowRoot: true }), '');
+  assert.throws(() => normalizeWorkspacePath('.'));
+  assert.equal(normalizeRelPath('./style.css'), 'style.css');
+  assert.equal(normalizeRelPath('.', { allowRoot: true }), '');
+  for (const value of [
+    'osng/x.yaml',
+    'OSNG/x.yaml',
+    'HANDOFF.json',
+    'REQUIREMENTS.json',
+    'run_result.json',
+    './osng/x.yaml'
+  ]) {
     assert.throws(() => assertWritablePath(value));
     assert.throws(() => assertWritableArtifactPath(value));
   }
   assert.equal(assertWritablePath('assets/app.js'), 'assets/app.js');
+  assert.equal(assertWritablePath('./assets/app.js'), 'assets/app.js');
 });
 
 test('staged document validates before promotion and preserves control files', async () => {
@@ -388,6 +405,83 @@ test('software validation rejects missing local assets', async () => {
   assert.match(gate.detail, /styles\.css/);
   assert.match(gate.detail, /src\/app\.js/);
   await fsp.rm(root, { recursive: true, force: true });
+});
+
+test('write_file rejects invalid JSON for .json paths so the agent can retry', async () => {
+  const workspace = memoryWorkspace(
+    new Map([['OSNG_PROPOSAL.json', '{"root_osn_id":"a","nodes":[{"id":"a"}]}']])
+  );
+  const requests = [];
+  const replies = [
+    assistantCall('w-bad', TOOL_NAMES.WRITE_FILE, {
+      path: 'OSNG_PROPOSAL.json',
+      content: '{"ok":true,"path":"PRIOR_OSNG.json","content":"{}"'
+    }),
+    assistantCall('w-reply', TOOL_NAMES.WRITE_FILE, {
+      path: 'CHAT_REPLY.md',
+      content: 'Answer.'
+    }),
+    assistantCall('finish-1', TOOL_NAMES.FINISH, { summary: 'done' })
+  ];
+  const model = {
+    async complete(messages, tools) {
+      requests.push({ messages: structuredClone(messages), tools });
+      return replies.shift();
+    }
+  };
+  const result = await runAgentToolLoop({
+    system: 'Use tools.',
+    prompt: 'Answer.',
+    primary: 'OSNG_PROPOSAL.json',
+    isDocument: false,
+    requireOutline: false,
+    allowCommands: false,
+    requiredFiles: ['CHAT_REPLY.md'],
+    workspace,
+    model
+  });
+  assert.equal(result.ok, true);
+  assert.equal(
+    workspace.store.get('OSNG_PROPOSAL.json'),
+    '{"root_osn_id":"a","nodes":[{"id":"a"}]}'
+  );
+  const badResult = requests[1].messages.find(
+    (m) => m.role === 'tool' && /invalid_json/.test(String(m.content))
+  );
+  assert.ok(badResult, 'agent sees invalid_json feedback');
+});
+
+test('finish is refused until requiredFiles exist', async () => {
+  const workspace = memoryWorkspace(new Map([['OSNG_PROPOSAL.json', '{"nodes":[{}]}']]));
+  const requests = [];
+  const replies = [
+    assistantCall('finish-early', TOOL_NAMES.FINISH, { summary: 'early' }),
+    assistantCall('w-reply', TOOL_NAMES.WRITE_FILE, { path: 'CHAT_REPLY.md', content: 'A' }),
+    assistantCall('finish-1', TOOL_NAMES.FINISH, { summary: 'done' })
+  ];
+  const model = {
+    async complete(messages, tools) {
+      requests.push({ messages: structuredClone(messages), tools });
+      return replies.shift();
+    }
+  };
+  const result = await runAgentToolLoop({
+    system: 'Use tools.',
+    prompt: 'Answer.',
+    primary: 'OSNG_PROPOSAL.json',
+    isDocument: false,
+    requireOutline: false,
+    allowCommands: false,
+    requiredFiles: ['CHAT_REPLY.md'],
+    workspace,
+    model
+  });
+  assert.equal(result.ok, true);
+  assert.ok(
+    requests[1].messages.some(
+      (m) => m.role === 'tool' && /required_file_missing/.test(String(m.content))
+    )
+  );
 });
 
 function memoryWorkspace(initial) {

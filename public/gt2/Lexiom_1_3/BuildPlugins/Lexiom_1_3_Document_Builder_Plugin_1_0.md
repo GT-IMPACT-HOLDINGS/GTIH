@@ -27,7 +27,7 @@ This plugin is **domain-agnostic**: it compiles whatever prose, policy, narrativ
 
 Fill packets compact every participating node uniformly, lift shared policy without repeating provenance-key lists, and fit source excerpts/node detail deterministically against the crossing ceiling before LM admission.
 - **Current executor:** Virtualized Agent Loop with **`ca_location: browser_session`** + **`bolt_webcontainer`**. Document composition uses a **phase-fresh** orchestrator (outline → clustered fills → host assembly of `document.md` → optional reconcile) with GT3 ↔ OpenRouter ↔ Claude; validation gates outline (when required), section coverage/cleanliness, and assembly equality after syncOut. On failure: structured errors/logs — no fake stubs or alternate executor.
-- **Known divergence:** Evidence auto-chain (Phase A / Option E host quote-span) and Phase B `bud` are implemented; `aider_docker` remains Follow-up executor capacity only. Authoritative provenance is machine-written `BUILD_MANIFEST.json` + deterministic `BUILD_REPORT.md` (agent `BUILD_NOTES.md` may be preserved as notes).
+- **Known divergence:** Evidence auto-chain (Phase A / Host Evidence Pass (quote-span)) and Phase B `bud` are implemented; `aider_docker` remains Follow-up executor capacity only. Authoritative provenance is machine-written `BUILD_MANIFEST.json` + deterministic `BUILD_REPORT.md` (agent `BUILD_NOTES.md` may be preserved as notes).
 - See [Appendix A](#appendix-a-reference-deployment-lexiom-13) for one Lexiom 1.3 deployment example only.
 
 ---
@@ -337,7 +337,7 @@ Runtime is live via `POST /lexiom13/build/prepare` and `POST /lexiom13/build/run
 Remaining polish:
 1. Strategy picker UI as an explicit White Move (defaults work without it).
 2. Stage delivered SUD via OSN `bud` + Center Bud mode — [../Lexiom_1_3_Center_Playfield_Build_Artifact_Review_UX_Spec_1_0.md](../Lexiom_1_3_Center_Playfield_Build_Artifact_Review_UX_Spec_1_0.md).
-3. Deliver and validate the append-only Real Bolt document loop per [Lexiom_1_3_Virtualized_Agent_Loop_1_0.md](Lexiom_1_3_Virtualized_Agent_Loop_1_0.md); evidence auto-chain is Phase A / Option E host quote-span; `bud` is Phase B (both implemented).
+3. Deliver and validate the append-only Real Bolt document loop per [Lexiom_1_3_Virtualized_Agent_Loop_1_0.md](Lexiom_1_3_Virtualized_Agent_Loop_1_0.md); evidence auto-chain is Phase A / Host Evidence Pass (quote-span); `bud` is Phase B (both implemented).
 
 ---
 

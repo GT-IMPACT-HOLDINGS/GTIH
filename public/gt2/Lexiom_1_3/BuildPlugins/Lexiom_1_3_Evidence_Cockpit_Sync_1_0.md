@@ -117,7 +117,7 @@ Cockpit-only:
 
 ## 7. Out of scope (v1)
 
-- Auto-running host quote-span evidence after builder (**architecture of record:** Virtualized Agent Loop Option E via `/run`; cockpit sync itself does not collect — it only polls collected artifacts)
+- Auto-running Host Evidence Pass after builder (**architecture of record:** VAL Host Evidence Pass via `/run`; cockpit sync itself does not collect — it only polls collected artifacts)
 - WebSocket / SSE push
 - Copying collected files into `public/gt2/Lexiom_1_3/evidences/`
 - Durable approval persistence

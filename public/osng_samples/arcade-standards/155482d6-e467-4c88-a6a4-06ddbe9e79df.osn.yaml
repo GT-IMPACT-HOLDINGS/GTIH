@@ -1,0 +1,138 @@
+schema_version: osn/0.3
+id: 155482d6-e467-4c88-a6a4-06ddbe9e79df.osn
+file_name: 155482d6-e467-4c88-a6a4-06ddbe9e79df.osn
+title: Coding
+owner: Ram
+graph:
+  parent_osn_ids:
+    - a25dff25-6fc7-424e-8b5b-9ff85e888d8c.osn
+  child_osn_ids: []
+  standard_ancestor_osn_ids: []
+output_spec: |
+  Deliver a System Under Development (SUD) that realizes the following outcome:
+
+  Coding
+
+  Technical standards for the shared foundation's three modules (runtime,
+  rendering, input) and for game code built on them.
+
+  Runtime requirements:
+  - Maintain one authoritative state object containing lifecycle status,
+    simulation time, entities, counters, parameters, and input state.
+  - Separate initialization, input processing, simulation updates,
+    rendering, and reset into explicit functions, so that a game supplies its
+    own rules without replacing the foundation.
+  - Run one requestAnimationFrame rendering loop with fixed simulation steps
+    of 1/60 second, an elapsed-time accumulator, and at most five simulation
+    updates per rendered frame. Discard excess backlog to avoid unbounded
+    catch-up after stalls.
+  - Allow grid-based movement to use a configurable tick interval within the
+    fixed-step simulation.
+  - Draw all randomness from a seeded generator held in state, and apply
+    inputs at simulation-step boundaries, so that seeded, step-indexed
+    replays are exact.
+  - Pausing, whether explicit or because the document is hidden, stops the
+    simulation from advancing. Resuming clears stale timing and input state.
+  - Reset creates no additional animation loops or event listeners.
+
+  Rendering requirements:
+  - Use an HTML5 Canvas 2D play surface with adjacent DOM controls, in the
+    same HTML file.
+  - Use a default logical playfield of 800 by 600 units, configurable by the
+    game before initialization.
+  - Size the canvas backing buffer from its displayed dimensions and
+    devicePixelRatio, and set the drawing transform so all drawing uses
+    logical coordinates. Reapply the transform after backing-buffer changes.
+  - Share the logical playfield bounds with game rules, so displayed edges
+    and collision boundaries agree.
+  - Clear the complete backing buffer before every redraw, without
+    accumulating transforms.
+  - Provide reusable drawing operations for circles, rectangles, optional
+    grids, and status overlays.
+  - Rendering reads state without mutating the simulation.
+  - When presenting runtime performance, record observed frame intervals
+    with the browser, device, viewport, and entity count.
+
+  Input requirements:
+  - Provide declarative registration of sliders, toggles, buttons, keyboard
+    actions, and pointer actions.
+  - Each numeric parameter declares its initial value, range, step, and
+    visible current value; validate and clamp incoming values.
+  - Apply slider input events and toggle changes by the next simulation step.
+  - Capture keyboard input only while the play surface has focus. Prevent
+    default browser behavior only for handled game keys, never inside form
+    controls.
+  - Distinguish held keys from one-shot presses, and clear held keys on blur
+    or pause.
+  - Handle mouse, pen, and touch through pointer events. Convert client
+    coordinates using the canvas bounding rectangle and the logical-to-display
+    scale, reject points outside the playfield, and pass logical positions to
+    registered actions.
+
+  Should consider (each applies only when its condition holds; no game is
+  required to implement a technique whose condition it does not meet):
+  - Fair grid placement: when items appear on a grid, choose uniformly among
+    the free cells using the seeded generator.
+  - Same-tick vacated cells: when a multi-cell entity moves forward each
+    tick, test collisions against the occupancy after the move, so entering
+    the cell its trailing end vacates on the same tick is legal.
+  - Provably safe grid autopilot: when an automated player must never trap
+    itself on a grid it fills, follow a precomputed cycle that visits every
+    cell (a Hamiltonian cycle), re-plan on every move, and shortcut only
+    through the stretch of the cycle known to be empty ahead. When it takes
+    over from a state that does not follow the cycle, use moves checked for
+    survival until the cycle order is restored.
+  - Rigid-body contact: when simulating rotating bodies that stack, use
+    substeps, separating-axis collision tests with clipped contact points,
+    warm-started sequential impulses with Coulomb friction, and overlap
+    correction that does not add real velocity.
+  - Resting stability: when bodies should come to rest, apply restitution
+    only to new contacts approaching faster than a small threshold.
+  - Entity caps: when players can add entities without limit, cap the count
+    by removing the oldest first, to bound per-frame cost.
+  - Batch spawning: when objects are spawned in batches, draw their sizes and
+    colors from the seeded generator and place them where crowding is lowest.
+  - Diagnostic overlays: when internal state helps understanding (contact
+    points and normals, planned routes, cycles), draw it behind optional
+    toggles through read-only rendering.
+  - Live retuning: when a parameter change would disturb motion already in
+    progress, rescale dependent state, for example rescaling vertical speed
+    with gravity so the current arc keeps its height, or scaling an action's
+    impulse so its effect stays constant. Apply geometry changes only to
+    objects beyond a reaction distance from the player, and back choice
+    controls such as swatches with a validated parameter.
+  - Cosmetic isolation: keep cosmetic parameters out of the state that
+    decides outcomes, so changing them leaves the simulation identical.
+  - Reachable procedural generation: when obstacles are generated, limit
+    each variation to what the player can physically reach under the current
+    parameters, and re-limit pending obstacles when the parameters change.
+  - Automated test players: when success depends on player skill, verify the
+    rules with an automated player across a matrix of parameter settings and
+    while the settings change during play.
+  - Physical plausibility checks: when a game simulates physics, check
+    rebound height against the square of restitution, conservation of
+    momentum, and absence of energy gain in a fully elastic frictionless
+    setting.
+
+  Evidence requirements (actual code and execution results):
+  - Runtime fixture: a minimal moving-object fixture with identical final
+    state for identical seeded, step-indexed replays under simulated 30, 60,
+    and 120 Hz rendering schedules without overload; the five-update cap
+    under a stall; pause and hidden-tab intervals that do not advance the
+    simulation; no jump on resume; and exactly one active animation loop
+    after ten resets.
+  - Rendering: the implemented rendering and resize code, with measured
+    frame intervals and their measurement environment.
+  - Input fixture: a speed slider, a toggle, an action button, a keyboard
+    action, and a pointer marker, showing updates by the next simulation
+    step, numeric limits, one-shot versus held input, clearing on blur, and
+    normal keyboard behavior in form controls.
+  - Each game: identical state for identical seeded, step-indexed replays of
+    that game.
+
+  A human must be able to inspect the delivered artifact and judge whether the outcome holds.
+success_evidences:
+  - evidence_id: ev.direct.textual_snippet.1
+    kind: TEXTUAL_SNIPPET
+    direct: true
+    inspection_prompt: "The opening passage of the delivered outcome, where its intended subject appears"

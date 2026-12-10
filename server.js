@@ -47,6 +47,7 @@ import {
   GT3_DEFAULT_OPENROUTER_IMAGE_MODEL,
   openRouterGenerateImage
 } from './lib/gt3OpenRouterImage.js';
+import { openRouterFetchWithRetry } from './lib/gt3OpenRouterFetch.js';
 import {
   canonizeLexiom13Osn,
   listLexiom13OsnYamlPaths,
@@ -54,6 +55,7 @@ import {
 } from './lib/lexiom13OsnPersist.js';
 import {
   startLexiom13OsngPropose,
+  startLexiom13OsngProposeFromCodebase,
   readLexiom13OsngProposeStatus,
   reportLexiom13OsngProposeSession,
   OSNG_PROPOSER_PLUGIN_ID
@@ -91,6 +93,15 @@ import {
   listFocusEvidenceCollections,
   resolveEvidenceArtifactFile
 } from './lib/lexiom13EvidenceCockpitSync.js';
+import { listOsngSamples } from './lib/osngSamples.js';
+import {
+  listStorePackages,
+  getStorePackage,
+  listStorePackageOsns,
+  readStoreOsnYaml,
+  buildStoreGarden,
+  getStoreVolume
+} from './lib/osngStore.js';
 import {
   resolveBudArtifactFile,
   resolveBudPreviewFile
@@ -197,10 +208,15 @@ const gt3RuntimeLlm = {
 };
 
 /**
- * Deploy target switch — flip to 'prod' so Tegria on Render can call this GTIH host.
- * Default 'dev' keeps open localhost CORS. Keep in sync with Tegria_frontend/src/deployTarget.ts.
+ * Deploy target from env DEPLOY_TARGET ('dev' default | 'prod').
+ * dev: CORS_ORIGINS or '*'. prod: CORS_ORIGINS or the hard-wired Tegria origins.
  */
-const DEPLOY_TARGET = 'dev'; // 'dev' | 'prod'
+const DEPLOY_TARGET = (() => {
+  const raw = String(process.env.DEPLOY_TARGET || '').trim().toLowerCase();
+  if (raw === 'prod' || raw === 'dev') return raw;
+  if (raw) console.warn(`[deploy] Unknown DEPLOY_TARGET="${raw}", using "dev"`);
+  return 'dev';
+})();
 const HARDWIRED_ORIGINS = {
   tegriaProd: 'https://tgfe-image-latest.onrender.com',
   gtihProd: 'https://gtih-image-latest.onrender.com',
@@ -228,13 +244,15 @@ const CORS_ALLOW_HEADERS = [
   'X-Lexiom-Persona-Mode'
 ];
 
-const CORS_ORIGINS =
-  DEPLOY_TARGET === 'prod'
-    ? [HARDWIRED_ORIGINS.tegriaProd, HARDWIRED_ORIGINS.tegriaDev]
-    : (process.env.CORS_ORIGINS || '*')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+const CORS_ORIGINS = (
+  process.env.CORS_ORIGINS ||
+  (DEPLOY_TARGET === 'prod'
+    ? [HARDWIRED_ORIGINS.tegriaProd, HARDWIRED_ORIGINS.tegriaDev].join(',')
+    : '*')
+)
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 const LEDGER_PATH = process.env.LEDGER_PATH || 'ledger.jsonl';
 const SERVER_VERSION = 'v.poc.017';
 
@@ -289,6 +307,7 @@ const app = express();
 // Larger body for append-only CA tool history; product routes keep 1mb.
 app.use('/v1', express.json({ limit: '8mb' }));
 app.use('/lexiom13/build/session', express.json({ limit: '12mb' }));
+app.use('/lexiom13/osn/propose-from-codebase', express.json({ limit: '8mb' }));
 app.use(express.json({ limit: '1mb' }));
 // Lexiom 1.4 CORS must run before global cors() so OPTIONS is not answered with *.
 app.use('/lexiom14', (req, res, next) => {
@@ -447,7 +466,7 @@ app.get('/gt2/lexiom/', (req, res) => {
 
 // Serve everything under /public at the root (including /favicon.ico)
 app.use(express.static(STATIC_ROOT));
-// TRH browser console (repo-root sibling to Tegria_frontend; not under public/)
+// TRH browser console (under GTIH repo root; Tegria is sibling ../tegria-front-end; not under public/)
 app.use(
   '/TRH%20frontend',
   express.static(path.join(__dirname, 'TRH frontend'))
@@ -973,22 +992,36 @@ async function llmGenerate(narrative, apiKeyOverrides = {}, llmOptions = {}) {
       throw err;
     }
 
-    const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        // HTTP-Referer is optional; use env var if available, otherwise omit
-        ...(process.env.GT3_HTTP_REFERER ? { 'HTTP-Referer': process.env.GT3_HTTP_REFERER } : {}),
-        'X-Title': 'GT3 POC',
-        'Content-Type': 'application/json'
+    const resp = await openRouterFetchWithRetry(
+      'https://openrouter.ai/api/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          // HTTP-Referer is optional; use env var if available, otherwise omit
+          ...(process.env.GT3_HTTP_REFERER
+            ? { 'HTTP-Referer': process.env.GT3_HTTP_REFERER }
+            : {}),
+          'X-Title': 'GT3 POC',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: gt3RuntimeLlm.openrouterModel,
+          messages,
+          temperature,
+          max_tokens
+        })
       },
-      body: JSON.stringify({
-        model: gt3RuntimeLlm.openrouterModel,
-        messages,
-        temperature,
-        max_tokens
-      })
-    });
+      {
+        label: 'OpenRouter',
+        onRetry: ({ attempt, maxAttempts, retryAfterMs, detail }) => {
+          console.warn(
+            `[gt3 llmGenerate] ${detail}; wait ${retryAfterMs}ms then retry ` +
+              `(attempt ${attempt}/${maxAttempts - 1} retries)`
+          );
+        }
+      }
+    );
 
     if (!resp.ok) {
       const bodyText = await resp.text();
@@ -1263,6 +1296,39 @@ app.post('/lexiom13/osn/propose', async (req, res) => {
   }
 });
 
+// GTIH brick: uploaded zip → proposed OSNG via browser Hanuman (async CA; draft only).
+app.post('/lexiom13/osn/propose-from-codebase', async (req, res) => {
+  try {
+    const headerKey = String(req.get('X-GT3-OpenRouter-Key') || '').trim();
+    if (!(GT3_LEXIOM_AGENT_KEY || OPENROUTER_API_KEY || headerKey)) {
+      return res.status(503).json({
+        detail:
+          'OSNG propose-from-codebase (Hanuman) requires GT3_LEXIOM_AGENT_KEY or OPENROUTER_API_KEY (or X-GT3-OpenRouter-Key).',
+        debug: {
+          phase: 'agent_key_missing',
+          labor: 'hanuman_browser_ca',
+          mode: 'propose_from_codebase'
+        }
+      });
+    }
+    const result = await startLexiom13OsngProposeFromCodebase(__dirname, req.body || {}, {});
+    return res.json(result);
+  } catch (e) {
+    const status = e && e.statusCode ? e.statusCode : 500;
+    if (status >= 500) {
+      console.error('lexiom13_osn_propose_from_codebase_start_failed', e);
+    }
+    return res.status(status).json({
+      detail: e && e.message ? e.message : 'Failed to start OSNG propose-from-codebase',
+      debug: (e && e.debug) || {
+        phase: 'unhandled',
+        error_name: e && e.name ? e.name : undefined,
+        error_message: e && e.message ? e.message : String(e)
+      }
+    });
+  }
+});
+
 app.get('/lexiom13/osn/propose/status/:runId', async (req, res) => {
   try {
     const result = await readLexiom13OsngProposeStatus(__dirname, req.params.runId);
@@ -1452,11 +1518,92 @@ app.post('/lexiom13/build/session/:sessionId/cancel', (req, res) => {
   }
 });
 
+// Public sample OSNGs (manifests only; YAML is served statically under /osng_samples/).
+app.get('/lexiom13/osng-samples', async (_req, res) => {
+  try {
+    const samples = await listOsngSamples(STATIC_ROOT);
+    return res.json({ status: 'ok', samples });
+  } catch (e) {
+    console.error('lexiom13_osng_samples_failed', e);
+    return res.status(500).json({ detail: e && e.message ? e.message : 'Failed to list OSNG samples' });
+  }
+});
+
+// Portable OSNG Store (read-only v1). Independent of /lexiom13 for Tegria-Server migration.
+function sendStoreError(res, e, logLabel) {
+  const status = e && e.statusCode ? e.statusCode : 500;
+  if (status >= 500) console.error(logLabel, e);
+  return res.status(status).json({
+    detail: e && e.message ? e.message : 'OSNG store request failed',
+    debug: e && e.debug ? e.debug : undefined
+  });
+}
+
+app.get('/tegria/v1/osng-store/packages', async (_req, res) => {
+  try {
+    const packages = await listStorePackages(STATIC_ROOT);
+    return res.json({ status: 'ok', packages });
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_packages_failed');
+  }
+});
+
+app.get('/tegria/v1/osng-store/packages/:packageId', async (req, res) => {
+  try {
+    const pkg = await getStorePackage(STATIC_ROOT, req.params.packageId);
+    return res.json({ status: 'ok', package: pkg });
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_package_failed');
+  }
+});
+
+app.get('/tegria/v1/osng-store/packages/:packageId/osns', async (req, res) => {
+  try {
+    const body = await listStorePackageOsns(STATIC_ROOT, req.params.packageId);
+    return res.json({ status: 'ok', ...body });
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_package_osns_failed');
+  }
+});
+
+app.get('/tegria/v1/osng-store/packages/:packageId/osns/:osnId', async (req, res) => {
+  try {
+    const yamlText = await readStoreOsnYaml(
+      STATIC_ROOT,
+      req.params.packageId,
+      req.params.osnId
+    );
+    res.setHeader('Content-Type', 'application/yaml; charset=utf-8');
+    return res.status(200).send(yamlText);
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_osn_yaml_failed');
+  }
+});
+
+app.get('/tegria/v1/osng-store/garden', async (_req, res) => {
+  try {
+    const garden = await buildStoreGarden(STATIC_ROOT);
+    return res.json(garden);
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_garden_failed');
+  }
+});
+
+app.get('/tegria/v1/osng-store/volumes/:volumeRootId', async (req, res) => {
+  try {
+    const volume = await getStoreVolume(STATIC_ROOT, req.params.volumeRootId);
+    return res.json(volume);
+  } catch (e) {
+    return sendStoreError(res, e, 'osng_store_volume_failed');
+  }
+});
+
 // Lexiom 1.3 evidence cockpit sync: Focus-closure collections + safe artifact serve.
 app.get('/lexiom13/evidence/collections', async (req, res) => {
   try {
     const osnId = typeof req.query.osn_id === 'string' ? req.query.osn_id : '';
-    const result = await listFocusEvidenceCollections(__dirname, osnId);
+    const runId = typeof req.query.run_id === 'string' ? req.query.run_id : '';
+    const result = await listFocusEvidenceCollections(__dirname, osnId, { runId });
     return res.json({ status: 'ok', ...result });
   } catch (e) {
     const status = e && e.statusCode ? e.statusCode : 500;
@@ -1489,6 +1636,8 @@ app.get('/lexiom13/evidence/artifact/:runId/*', async (req, res) => {
       })
       .filter(Boolean);
     const abs = await resolveEvidenceArtifactFile(__dirname, runId, parts);
+    // Tegria is COEP require-corp on another origin; existing artifacts must opt in.
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     return res.sendFile(abs);
   } catch (e) {
     const status = e && e.statusCode ? e.statusCode : 500;
@@ -1502,6 +1651,17 @@ app.get('/lexiom13/evidence/artifact/:runId/*', async (req, res) => {
 });
 
 // Lexiom 1.3 Bud Center hosts (Phase B): product-port preview + document artifact.
+// TRH and Tegria are COEP require-corp. Embedded preview documents must send
+// COEP themselves or Chromium blanks the iframe. credentialless lets SPA CDN assets
+// load without CORP. CORP cross-origin opts the response into both same-origin
+// parents (TRH on this host) and foreign COEP parents (Tegria on another port).
+function lexiom13BudPreviewIsolation(req, res, next) {
+  res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+}
+app.use('/lexiom13/preview', lexiom13BudPreviewIsolation);
+
 app.get('/lexiom13/preview/:runId', async (req, res) => {
   try {
     const abs = await resolveBudPreviewFile(__dirname, req.params.runId, []);

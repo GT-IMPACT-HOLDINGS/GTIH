@@ -1,0 +1,41 @@
+schema_version: osn/0.3
+id: d601e130-46a9-4351-800b-c8efaa43eb6a.osn
+file_name: d601e130-46a9-4351-800b-c8efaa43eb6a.osn
+title: Snake
+owner: Ram
+graph:
+  parent_osn_ids: []
+  child_osn_ids: []
+  standard_ancestor_osn_ids:
+    - a25dff25-6fc7-424e-8b5b-9ff85e888d8c.osn
+output_spec: |
+  Deliver a System Under Development (SUD) that realizes the following outcome:
+
+  Snake
+
+  Classic arcade Snake with Auto-Pilot, implemented in snake.html.
+
+  Requirements:
+  - Use a 20 by 15 grid of 40-unit cells.
+  - The snake starts with three segments moving right and advances one cell
+    per tick, at a speed slider of 2 to 240 moves per second.
+  - Steering is directional and buffers up to three turns.
+  - Food spawns on a random free cell. Eating grows the snake by one segment
+    and scores one point.
+  - Hitting a wall or the body ends the game; filling every cell wins.
+  - An Auto-Pilot toggle can never trap the snake: it follows a Hamiltonian
+    cycle and takes the cheapest safe shortcut to the food. Optional toggles
+    show the planned route and the cycle.
+
+  Evidence requirements:
+  - The manual rules, including the legal move into the vacating tail.
+  - Auto-Pilot filling the board from the start across many seeds, and
+    after taking over mid-game from still-survivable positions.
+  - A real-browser check of Auto-Pilot at maximum speed without errors.
+
+  A human must be able to inspect the delivered artifact and judge whether the outcome holds.
+success_evidences:
+  - evidence_id: ev.direct.textual_snippet.1
+    kind: TEXTUAL_SNIPPET
+    direct: true
+    inspection_prompt: "The opening passage of the delivered outcome, where its intended subject appears"

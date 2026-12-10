@@ -1,0 +1,95 @@
+schema_version: osn/0.3
+id: 0de20945-1811-41d4-b30a-7958bd6068a7.osn
+file_name: 0de20945-1811-41d4-b30a-7958bd6068a7.osn
+title: Bootstrap single-page standards
+owner: Robin
+graph:
+  parent_osn_ids: []
+  child_osn_ids: []
+  standard_ancestor_osn_ids: []
+output_spec: |
+  Bootstrap single-page standards
+
+  Shared standards for browser single-page applications that use Bootstrap
+  from a public CDN. They apply to every app OSN that lists this node among
+  its standard ancestors. A citing OSN adds only what is specific to that
+  app (content, flows, and which optional Bootstrap pieces it needs beyond
+  the baseline below).
+
+  Delivery:
+  - Deliver the app as one self-contained HTML entry (`index.html`), with
+    optional local JavaScript and CSS files referenced by relative paths.
+  - Load Bootstrap's CSS and JavaScript from a public CDN at the latest
+    stable Bootstrap release available at build time (for example jsDelivr
+    or cdn.jsdelivr.net). Do not vendor Bootstrap into the project and do
+    not require npm or a bundler for Bootstrap itself.
+  - Do not introduce another UI framework alongside Bootstrap. Local CSS
+    may refine Bootstrap; it must not replace the grid or core components.
+
+  Structure and landmarks:
+  - Provide semantic landmarks: a document header, primary navigation,
+    a main content region, and a footer (native elements or ARIA landmarks
+    with equivalent roles).
+  - Lay out the page with Bootstrap's grid and containers so the layout
+    remains usable from narrow to wide viewports.
+
+  Required Bootstrap baseline:
+  - Include a responsive navbar (or equivalent Bootstrap navigation) wired
+    to the page sections or primary actions.
+  - Include at least one Bootstrap container (or container-fluid) wrapping
+    the main content.
+  - Include at least one interactive Bootstrap component that needs the
+    Bootstrap JavaScript bundle (for example a modal, dropdown, collapse,
+    or offcanvas), and ensure that component is operable with keyboard and
+    pointer.
+
+  Accessibility:
+  - Visible form controls have associated labels; icon-only controls have
+    an accessible name (aria-label or visually hidden text).
+  - Interactive components follow Bootstrap's documented accessibility
+    patterns (focus order, dismiss, and labelling for overlays).
+  - Prefer Bootstrap color and typography utilities so default contrast
+    remains readable; do not override theme colors into low-contrast pairs.
+
+  Theming:
+  - Support light and dark presentation through Bootstrap's theming
+    mechanism (`data-bs-theme` on a root element and/or Bootstrap CSS
+    variables). The user can switch theme without reloading the page, or
+    the app documents a single fixed theme applied via `data-bs-theme`.
+  - Custom branding, if any, is expressed as Bootstrap CSS variables or
+    utility classes — not by forking Bootstrap's compiled CSS.
+
+  Component inventory (mandatory artifact of every citing app):
+  - Ship a small machine-readable inventory file at the project root named
+    `BOOTSTRAP_INVENTORY.json` listing every Bootstrap component the app
+    intentionally uses (stable names such as "navbar", "modal", "dropdown").
+  - The inventory must include at least the required baseline (navbar,
+    container, and one JS-backed interactive component). App-specific
+    extras appear only when the citing OSN requires them.
+  - The HTML must realize every inventory entry (no inventory fiction).
+
+  What a citing OSN supplies:
+  - Exact product purpose, copy, screens or views, data, and behavior.
+  - Any Bootstrap components beyond the baseline, and any theme or brand
+    tokens that override defaults.
+  - App-specific success evidence (what to retrieve from the running page
+    or delivered files to show the outcome).
+
+  Evidence requirements:
+  - Evidence statements are requirements to be met, not claims that they
+    have been met. Report only actual inspection results.
+  - Show the Bootstrap CDN `<link>` and `<script>` tags in `index.html`
+    (stable channel, not a local vendor copy).
+  - Show `data-bs-theme` (or equivalent documented Bootstrap theme hook)
+    and the landmark structure in the delivered markup.
+  - Show `BOOTSTRAP_INVENTORY.json` and matching markup for each listed
+    component, including one operable JS-backed component.
+  - A citing app's acceptance evidence combines these checks with the
+    checks named in its own OSN.
+
+  A human must be able to inspect the delivered artifact and judge whether the outcome holds.
+success_evidences:
+  - evidence_id: ev.direct.textual_snippet.1
+    kind: TEXTUAL_SNIPPET
+    direct: true
+    inspection_prompt: "The Bootstrap CDN stylesheet link and script tags in the delivered index.html"
