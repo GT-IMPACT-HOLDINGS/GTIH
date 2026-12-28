@@ -140,7 +140,7 @@ Shared strategy definitions live in the [Build Plugin Contract](Lexiom_1_3_Build
 - **Implementation** — descendant OSNs governing files, state, runtime, and build mechanics
 - **Leaf** — terminal descendants under either branch
 
-A subgraph may have zero, one, or many Experience and Implementation nodes; traversal follows `child_osn_ids` order on each node.
+A subgraph may have zero, one, or many Experience and Implementation nodes; traversal follows **derived** children (from `parent_osn_ids`; stable id order under osn/0.4).
 
 ### 5.1 `ancestor_first_dfs` (recommended first)
 

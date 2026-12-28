@@ -163,6 +163,34 @@
       return headers;
     }
 
+    function headerSafe(value, max) {
+      return String(value == null ? '' : value)
+        .replace(/[^\x20-\x7e]/g, '')
+        .trim()
+        .slice(0, max);
+    }
+
+    /**
+     * Optional usage attribution (Tegria). No actor → no headers (TRH unchanged).
+     * @param {{ github_user_id?: number|string|null, github_login?: string, repo_url?: string, source?: string }|null|undefined} actor
+     */
+    function actorHeaders(actor) {
+      if (!actor || typeof actor !== 'object') return {};
+      var headers = {};
+      var id = headerSafe(actor.github_user_id, 32);
+      if (/^\d+$/.test(id)) headers['X-GT3-Actor-GitHub-Id'] = id;
+      var login = headerSafe(actor.github_login, 64);
+      if (login) headers['X-GT3-Actor-GitHub-Login'] = login;
+      var repo = headerSafe(actor.repo_url, 300);
+      if (repo) headers['X-GT3-Repo-Url'] = repo;
+      headers['X-GT3-Actor-Source'] = headerSafe(actor.source || 'tegria', 32) || 'tegria';
+      return headers;
+    }
+
+    function gt3Headers(opts) {
+      return Object.assign(openRouterHeaders(), actorHeaders(opts && opts.actor));
+    }
+
     function sleep(ms) {
       return new Promise(function (resolve) {
         setTimeout(resolve, ms);
@@ -180,7 +208,7 @@
      *   `sample_id` — public sample OSNG whose root the proposed root cites (standard ancestor).
      *   `medium` — gallery medium hint when there is no cited sample (e.g. `software`).
      */
-    async function proposeFromIntent(args) {
+    async function proposeFromIntent(args, opts) {
       var a = args || {};
       var intent = String(a.intent || a.narrative || '').trim();
       if (!intent) {
@@ -195,7 +223,7 @@
       if (sampleId) body.sample_id = sampleId;
       var medium = String(a.medium || '').trim();
       if (medium) body.medium = medium;
-      return jsonFetch('POST', '/lexiom13/osn/propose', body, openRouterHeaders());
+      return jsonFetch('POST', '/lexiom13/osn/propose', body, gt3Headers(opts));
     }
 
     /**
@@ -248,7 +276,7 @@
      * Start async propose-from-codebase Job (zip → draft OSNG). Browser Hanuman labor.
      * @param {{ zip?: Blob|File|ArrayBuffer|Uint8Array, zip_base64?: string, zip_filename?: string, medium?: string, owners?: string[] }} args
      */
-    async function proposeFromCodebase(args) {
+    async function proposeFromCodebase(args, opts) {
       var packed = await zipArgsToBase64(args);
       var body = {
         zip_base64: packed.zip_base64,
@@ -263,7 +291,7 @@
           })
           .filter(Boolean);
       }
-      return jsonFetch('POST', '/lexiom13/osn/propose-from-codebase', body, openRouterHeaders());
+      return jsonFetch('POST', '/lexiom13/osn/propose-from-codebase', body, gt3Headers(opts));
     }
 
     /** Public sample OSNG manifests ({ id, title, description, glyph, root_osn_id }). */
@@ -272,14 +300,14 @@
       return (res && res.samples) || [];
     }
 
-    async function getProposeStatus(runId) {
+    async function getProposeStatus(runId, opts) {
       var id = String(runId || '').trim();
       if (!id) throw new Error('run_id required');
       return jsonFetch(
         'GET',
         '/lexiom13/osn/propose/status/' + encodeURIComponent(id),
         undefined,
-        openRouterHeaders()
+        gt3Headers(opts)
       );
     }
 
@@ -328,7 +356,7 @@
      */
     async function proposeFromIntentUntilDone(args, opts) {
       var o = opts || {};
-      var started = await proposeFromIntent(args);
+      var started = await proposeFromIntent(args, o);
       if (o.onStatus) o.onStatus(started);
       if (started && started.ca_session) {
         try {
@@ -340,7 +368,7 @@
         } catch (laborErr) {
           var afterLabor = null;
           try {
-            afterLabor = await getProposeStatus(started.run_id);
+            afterLabor = await getProposeStatus(started.run_id, o);
           } catch (_e) {
             afterLabor = null;
           }
@@ -369,7 +397,7 @@
       var maxWaitMs = typeof o.maxWaitMs === 'number' ? o.maxWaitMs : 20 * 60 * 1000;
       var t0 = Date.now();
       while (Date.now() - t0 < maxWaitMs) {
-        var st = await getProposeStatus(started.run_id);
+        var st = await getProposeStatus(started.run_id, o);
         if (o.onStatus) o.onStatus(st);
         if (st.status === 'ok' && st.envelope) {
           return st.envelope;
@@ -396,7 +424,7 @@
      */
     async function proposeFromCodebaseUntilDone(args, opts) {
       var o = opts || {};
-      var started = await proposeFromCodebase(args);
+      var started = await proposeFromCodebase(args, o);
       if (o.onStatus) o.onStatus(started);
       if (started && started.ca_session) {
         try {
@@ -408,7 +436,7 @@
         } catch (laborErr) {
           var afterLabor = null;
           try {
-            afterLabor = await getProposeStatus(started.run_id);
+            afterLabor = await getProposeStatus(started.run_id, o);
           } catch (_e) {
             afterLabor = null;
           }
@@ -437,7 +465,7 @@
       var maxWaitMs = typeof o.maxWaitMs === 'number' ? o.maxWaitMs : 20 * 60 * 1000;
       var t0 = Date.now();
       while (Date.now() - t0 < maxWaitMs) {
-        var st = await getProposeStatus(started.run_id);
+        var st = await getProposeStatus(started.run_id, o);
         if (o.onStatus) o.onStatus(st);
         if (st.status === 'ok' && st.envelope) {
           return st.envelope;
@@ -471,7 +499,7 @@
      *   focus_osn_id?: string — edit_osng only: the node the revision mainly targets
      * }} args
      */
-    async function startModalChat(args) {
+    async function startModalChat(args, opts) {
       var a = args || {};
       var question = String(a.question || a.intent || '').trim();
       if (!question) throw new Error('question must be non-empty');
@@ -497,7 +525,7 @@
           thread: Array.isArray(a.thread) ? a.thread : [],
           focus_osn_id: a.focus_osn_id || null
         },
-        openRouterHeaders()
+        gt3Headers(opts)
       );
     }
 
@@ -507,7 +535,7 @@
      */
     async function modalChatUntilDone(args, opts) {
       var o = opts || {};
-      var started = await startModalChat(args);
+      var started = await startModalChat(args, o);
       if (o.onStatus) o.onStatus(started);
       if (started && started.ca_session) {
         try {
@@ -519,7 +547,7 @@
         } catch (laborErr) {
           var afterLabor = null;
           try {
-            afterLabor = await getProposeStatus(started.run_id);
+            afterLabor = await getProposeStatus(started.run_id, o);
           } catch (_e) {
             afterLabor = null;
           }
@@ -555,7 +583,7 @@
       var maxWaitMs = typeof o.maxWaitMs === 'number' ? o.maxWaitMs : 20 * 60 * 1000;
       var t0 = Date.now();
       while (Date.now() - t0 < maxWaitMs) {
-        var st = await getProposeStatus(started.run_id);
+        var st = await getProposeStatus(started.run_id, o);
         if (o.onStatus) o.onStatus(st);
         if (st.status === 'ok' && (st.reply || st.envelope)) {
           return {
@@ -629,7 +657,7 @@
         } catch (laborErr) {
           var afterLabor = null;
           try {
-            afterLabor = await getProposeStatus(started.run_id);
+            afterLabor = await getProposeStatus(started.run_id, o);
           } catch (_e) {
             afterLabor = null;
           }
@@ -655,7 +683,7 @@
       var maxWaitMs = typeof o.maxWaitMs === 'number' ? o.maxWaitMs : 20 * 60 * 1000;
       var t0 = Date.now();
       while (Date.now() - t0 < maxWaitMs) {
-        var st = await getProposeStatus(started.run_id);
+        var st = await getProposeStatus(started.run_id, o);
         if (o.onStatus) o.onStatus(st);
         if (st.status === 'ok' && st.children) {
           return expandResultFromStatus(st, started.run_id);
@@ -676,7 +704,7 @@
       throw timeoutErr;
     }
 
-    async function prepare(args) {
+    async function prepare(args, opts) {
       var a = args || {};
       var body = {};
       if (a.osng_envelope) body.osng_envelope = a.osng_envelope;
@@ -687,7 +715,7 @@
       if (a.strategy_id) body.strategy_id = a.strategy_id;
       if (a.run_id) body.run_id = a.run_id;
       if (a.prior_run_id) body.prior_run_id = a.prior_run_id;
-      return jsonFetch('POST', '/lexiom13/build/prepare', body, openRouterHeaders());
+      return jsonFetch('POST', '/lexiom13/build/prepare', body, gt3Headers(opts));
     }
 
     async function prepareFromOsngEnvelope(args) {
@@ -704,7 +732,7 @@
       });
     }
 
-    async function realize(args) {
+    async function realize(args, opts) {
       var a = args || {};
       var body = {};
       if (a.run_id || (a.handoff && a.handoff.run_id)) {
@@ -718,17 +746,17 @@
       if (a.proposal_run_id) body.proposal_run_id = a.proposal_run_id;
       if (a.strategy_id) body.strategy_id = a.strategy_id;
       if (a.ca_location) body.ca_location = a.ca_location;
-      return jsonFetch('POST', '/lexiom13/build/run', body, openRouterHeaders());
+      return jsonFetch('POST', '/lexiom13/build/run', body, gt3Headers(opts));
     }
 
-    async function getStatus(runId) {
+    async function getStatus(runId, opts) {
       var id = String(runId || '').trim();
       if (!id) throw new Error('run_id required');
       return jsonFetch(
         'GET',
         '/lexiom13/build/status/' + encodeURIComponent(id),
         undefined,
-        openRouterHeaders()
+        gt3Headers(opts)
       );
     }
 
@@ -738,7 +766,7 @@
       var maxWaitMs = typeof o.maxWaitMs === 'number' ? o.maxWaitMs : 20 * 60 * 1000;
       var t0 = Date.now();
       while (Date.now() - t0 < maxWaitMs) {
-        var st = await getStatus(runId);
+        var st = await getStatus(runId, o);
         if (o.onStatus) o.onStatus(st);
         var status = st && st.status;
         if (status && TERMINAL_REALIZE_STATUSES[status]) {
@@ -753,7 +781,7 @@
     }
 
     /** @param {string} [runId] — restrict to one build run (TRH ephemeral drafts). */
-    async function listEvidenceCollections(osnId, runId) {
+    async function listEvidenceCollections(osnId, runId, opts) {
       var id = String(osnId || '').trim();
       if (!id) throw new Error('osn_id required');
       var run = String(runId || '').trim();
@@ -763,7 +791,7 @@
           encodeURIComponent(id) +
           (run ? '&run_id=' + encodeURIComponent(run) : ''),
         undefined,
-        openRouterHeaders()
+        gt3Headers(opts)
       );
     }
 
@@ -775,8 +803,9 @@
      * @param {string} runId
      * @param {string[]} [extraIds] — further realized nodes outside the envelope (e.g. a cited
      *   sample cone; pass `handoff.subgraph` ids), listed after the envelope's nodes.
+     * @param {{ actor?: object }} [opts]
      */
-    async function listRunEvidence(envelope, runId, extraIds) {
+    async function listRunEvidence(envelope, runId, extraIds, opts) {
       var env = envelope || {};
       var rootId = String(env.root_osn_id || '').trim();
       var ids = [];
@@ -792,7 +821,7 @@
       var failures = [];
       var listings = await Promise.all(
         ids.map(function (id) {
-          return listEvidenceCollections(id, runId).catch(function (err) {
+          return listEvidenceCollections(id, runId, opts).catch(function (err) {
             failures.push(id + ': ' + ((err && err.message) || String(err)));
             return null;
           });
@@ -860,7 +889,7 @@
       );
     }
 
-    async function fetchBudText(runId, pluginId) {
+    async function fetchBudText(runId, pluginId, opts) {
       var id = String(runId || '').trim();
       if (!id) throw new Error('run_id required');
       var entry = primaryEntryForPlugin(pluginId);
@@ -868,7 +897,10 @@
         pluginId === 'lexiom13.document_builder'
           ? getBudArtifactUrl(id, entry)
           : getBudPreviewUrl(id, entry);
-      var res = await fetch(url, { cache: 'no-store' });
+      var init = { cache: 'no-store' };
+      var actorHdrs = actorHeaders(opts && opts.actor);
+      if (Object.keys(actorHdrs).length) init.headers = actorHdrs;
+      var res = await fetch(url, init);
       if (!res.ok) {
         var err = new Error('Failed to fetch SUD artifact HTTP ' + res.status);
         err.status = res.status;
@@ -902,7 +934,7 @@
           strategy_id: a.strategy_id,
           run_id: a.run_id,
           prior_run_id: a.prior_run_id
-        });
+        }, o);
         if (o.onStatus) o.onStatus(handoff);
       }
 
@@ -911,7 +943,7 @@
         run_id: handoff.run_id,
         handoff: { run_id: handoff.run_id },
         compilation_root_osn_id: handoff.compilation_root_osn_id
-      });
+      }, o);
       if (o.onStatus) o.onStatus(started);
 
       if (started && started.ca_session) {
@@ -936,7 +968,8 @@
       var status = await watchStatus(handoff.run_id, {
         pollMs: o.pollMs,
         maxWaitMs: o.maxWaitMs,
-        onStatus: o.onStatus
+        onStatus: o.onStatus,
+        actor: o.actor
       });
 
       if (status.status !== 'completed') {
@@ -970,7 +1003,8 @@
         },
         pollMs: o.pollMs,
         maxWaitMs: o.maxWaitMs,
-        signal: o.signal
+        signal: o.signal,
+        actor: o.actor
       });
 
       if (typeof o.onEnvelope === 'function') {
@@ -999,7 +1033,8 @@
           onPassChange: o.onPassChange,
           pollMs: o.pollMs,
           maxWaitMs: o.maxWaitMs,
-          signal: o.signal
+          signal: o.signal,
+          actor: o.actor
         }
       );
 
@@ -1012,7 +1047,8 @@
         evidence = await listRunEvidence(
           { root_osn_id: osnId, nodes: envelope.nodes },
           handoff.run_id,
-          subgraphIds(handoff)
+          subgraphIds(handoff),
+          o
         );
       } catch (evErr) {
         evidence = {
@@ -1025,7 +1061,7 @@
       var sud = null;
       try {
         if (o.onLog) o.onLog('phase: fetch SUD artifact');
-        sud = await fetchBudText(handoff.run_id, handoff.plugin_id);
+        sud = await fetchBudText(handoff.run_id, handoff.plugin_id, o);
       } catch (sudErr) {
         sud = {
           entry: primaryEntryForPlugin(handoff.plugin_id),

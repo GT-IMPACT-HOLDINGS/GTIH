@@ -120,12 +120,12 @@ If no plugin is associated, the UI may continue to show a disconnected affordanc
 1. Start at `compilation_root_osn_id` (clicked node or policy-resolved root).
 2. Include OSNs **only** as `compilation.compilation_scope` names (no silent graph-root-parent or standard-ancestor prefix):
    - `self_only` — root only
-   - `self_and_approved_descendants` — root + recursive `child_osn_ids`
+   - `self_and_approved_descendants` — root + recursive native descendants (**derived** from `parent_osn_ids`; do not treat authored `child_osn_ids` as normative under osn/0.4)
    - `self_plus_parent_context` — root + direct native parent(s)
    - `self_as_axis_center` — axis + native descendants + native ancestors (parents only); each cited `standard_ancestor` C is C + C’s native descendants + C’s native ancestors (parents only) + C’s standard-ancestor **nodes**; visited-set on reciprocal citations; no sibling/uncle fan-out
 3. Exclude tombstoned OSNs and nodes outside the resolved set unless policy explicitly unions branches.
 
-Child traversal order is always `graph.child_osn_ids`. When path prefixes disagree with `graph.*`, **`graph.*` wins**.
+Child traversal uses **derived** children (who list the node in `parent_osn_ids`). Under **osn/0.4**, sibling order is stable id sort — authored `graph.child_osn_ids` is forbidden and must not be treated as normative. When path prefixes disagree with `parent_osn_ids`, **`parent_osn_ids` wins**.
 
 ### 4.2 Mapping from OSN `compilation` fields
 
@@ -178,7 +178,7 @@ All Lexiom 1.3 build plugins use the same three strategy ids so players and inte
 
 ### 6.1 `ancestor_first_dfs` — pre-order depth-first
 
-**Walk:** Visit the current node, then recurse each child in `child_osn_ids` order.
+**Walk:** Visit the current node, then recurse each **derived** child (stable id order for osn/0.4).
 
 **Agent instruction shape:**
 1. Ingest Standard / governance constraints first (when included).
@@ -377,7 +377,7 @@ Plugins should assemble **builder** instructions as a **slim traversal protocol*
 2. **Role + privileges** — read `./osng/` only (read-only); write primary deliverables at project root; **do not** collect evidence in this pass
 3. **OSN structure primer** — learn fields and inter-relations primarily from the compilation-root `*.osn.yaml` **leading comment header**, with copied `./OSNG_Basics_README.md` as the filesystem companion
 4. **Compilation root + closure** — root id + `./osng/…` path; only snapshotted files participate; discover via `graph.*`
-5. **Strategy preamble** — strategy id and how to walk via `graph.child_osn_ids` / `parent_osn_ids` (no full path list in the prompt)
+5. **Strategy preamble** — strategy id and how to walk via `parent_osn_ids` (and derived children; no full path list in the prompt)
 6. **Artifact contract** — filenames, format, completeness bar (`artifact_profile` when set)
 7. **Hard non-goals** — plugin-specific (including no mutation of `./osng/`; no evidence fabrication here)
 8. **Defer evidence** — point at sibling `EVIDENCE_AGENT_PROMPT.md` + `EVIDENCE_PLAN.json` for the post-build evidence pass
