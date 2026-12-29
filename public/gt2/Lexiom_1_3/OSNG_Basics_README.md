@@ -15,9 +15,9 @@ Each live node is stored as:
 Inside the file, `id` and `file_name` match the stem (without `.yaml`), for example `OrgStandard.ProductX.UX.a1000003.osn`.
 
 Directory placement is organizational rather than semantic. A node may live at the
-`Lexiom_1_3` root or in any nested directory; `graph.parent_osn_ids` and
-`graph.child_osn_ids` remain authoritative across directory boundaries. New nodes
-canonized through the runtime are stored beside their primary parent.
+`Lexiom_1_3` root or in any nested directory; native links use `graph.parent_osn_ids`
+across directory boundaries. New nodes canonized through the runtime are stored
+beside their primary parent.
 
 Dot-separated **path segments** before the unique id encode ancestry. A child’s stem extends its parent’s path by one origin leaf, then adds a new unique id. From filenames alone you can sketch hierarchy:
 
@@ -28,13 +28,29 @@ OrgStandard.a1000001.osn
     └── OrgStandard.ProductX.CodeShape.a1000004.osn
 ```
 
-Authoritative parent/child links also live in each OSN’s `graph.parent_osn_ids` / `graph.child_osn_ids`. Prefer those fields when they disagree with path prefixes; use prefixes as a fast map of a well-formed tree.
+## Schema versions (native graph)
+
+| `schema_version` | Native graph in `*.osn.yaml` |
+| --- | --- |
+| `osn/0.2` | Legacy finished shape (optional `title`). |
+| `osn/0.3` | Adds required display `title`. **Legacy dual-write:** some writers still fill both `parent_osn_ids` and `child_osn_ids`. Lexiom 1.3 / TRH / Hanuman may continue emitting 0.3 dual-write until a later migration phase. |
+| **`osn/0.4`** | **Uni-sided native graph (current for Tegria package writes).** |
+
+### `osn/0.4` rule (normative)
+
+- Native edges are stored **only** on the descendant: `graph.parent_osn_ids` (child → parent / ancestor).
+- **`graph.child_osn_ids` is forbidden as an authored field** under 0.4 — it must be absent or `[]`. Parent→child pointing in YAML is **not** part of the standard.
+- Runtimes that need children **derive** them by indexing who lists whom in `parent_osn_ids` (sibling order = stable id sort).
+- Prefer `graph.parent_osn_ids` when they disagree with path prefixes; use prefixes as a fast map of a well-formed tree.
+- Volume roots remain nodes with empty `parent_osn_ids`.
+
+Readers (Tegria, OSNG Store) **strip/ignore** any non-empty authored `child_osn_ids` on load so legacy 0.3 dual-write packages still open correctly.
 
 ## Standard ancestors (secondary inheritance)
 
 `graph.standard_ancestor_osn_ids` names **secondary** inheritance edges — influence from another thematic trunk without becoming a second native parent.
 
-- Reciprocity rules for `parent_osn_ids` ↔ `child_osn_ids` do **not** apply. Do not list the inheriting node under the standard ancestor’s `child_osn_ids`.
+- Standard-ancestor edges are **not** native parent→child lists. Do not invent native children from standard citations.
 - Native plane (plane zero) remains the primary-parent chain via `parent_osn_ids[0]`.
 - Two-node **reciprocal** standard-ancestor pairs are allowed (visited-set on compile). Live: ProductLexiom ↔ RealizeProductLexiom, BrandLexiom ↔ RealizeBrandLexiom.
 - Lexiom 1.3 live example: ProductLexiom inherits AccessControl (under WebAppSecurity) and RealizeProductLexiom as secondary ancestors while remaining a native child of GT Philosophy; BrandLexiom cites RealizeBrandLexiom:
@@ -91,7 +107,7 @@ Given only an artifact name, split on the `.osn.` / `sev.` / `vN` pattern to rec
 ## Quick checklist
 
 1. Recursively list live `*.osn.yaml` below `Lexiom_1_3/` → nodes; exclude `*.tomb.osn.yaml`.
-2. Nest by path prefix → candidate tree; confirm with `graph.*`.
+2. Nest by path prefix → candidate tree; confirm with `graph.parent_osn_ids` (derive children; do not trust authored `child_osn_ids` on 0.4).
 3. Parse evidence filenames → edges from nodes to artifacts.
 4. For filename conventions and evidence linkage detail, keep this README open beside any OSN header.
 

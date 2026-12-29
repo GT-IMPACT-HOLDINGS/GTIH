@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Activity Graphs Whiteboard</title>
+  <link rel="stylesheet" href="vendor/bootstrap.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="ag-app-header py-3 mb-3">
+    <div class="container">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h1 class="h3 mb-0">Activity Graphs Whiteboard</h1>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="ag-velocity" title="Work-step duration range (seconds)">
+            <span class="ag-velocity-label">Velocity</span>
+            <input
+              type="number"
+              id="ag-velocity-min"
+              class="form-control form-control-sm ag-velocity-input"
+              min="0.1"
+              step="0.1"
+              value="5"
+              aria-label="Minimum work duration in seconds"
+            />
+            <span class="ag-velocity-sep">–</span>
+            <input
+              type="number"
+              id="ag-velocity-max"
+              class="form-control form-control-sm ag-velocity-input"
+              min="0.1"
+              step="0.1"
+              value="8"
+              aria-label="Maximum work duration in seconds"
+            />
+            <span class="ag-velocity-unit">s</span>
+          </div>
+        </div>
+      </div>
+      <div class="ag-owners-bar mt-2" id="ag-owners-bar" aria-label="Activity owners">
+        <span class="ag-owners-label">Owners</span>
+        <div class="ag-owners-list" id="ag-owners-list"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container pb-5">
+    <div class="d-flex align-items-center mb-2">
+      <button type="button" class="btn ag-icon-btn" id="ag-add-value-stream"
+        title="Add value stream" aria-label="Add value stream">
+        <svg width="18" height="18" viewBox="2 2 12 12" fill="currentColor" aria-hidden="true">
+          <path d="M8 3.5a.5.5 0 0 1 .5.5v3.5H12a.5.5 0 0 1 0 1H8.5V12a.5.5 0 0 1-1 0V8.5H4a.5.5 0 0 1 0-1h3.5V4a.5.5 0 0 1 .5-.5"/>
+        </svg>
+      </button>
+    </div>
+    <div class="accordion ag-vs-accordion" id="ag-accordion"></div>
+  </main>
+
+  <div id="ag-split-backdrop" class="ag-split-backdrop" hidden>
+    <div class="ag-split-modal" role="dialog" aria-modal="true">
+      <textarea id="ag-split-input" class="ag-split-input" rows="3"></textarea>
+    </div>
+  </div>
+
+  <!-- Classic scripts (no type=module) so file:// double-click works -->
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/bundle.js"></script>
+</body>
+</html>

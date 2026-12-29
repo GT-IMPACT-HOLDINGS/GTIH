@@ -181,6 +181,20 @@ Without a Hanuman worker, `realize` may stay `running` until timeout. `/build/ru
 - Inference / run: optional OpenRouter key via GTIH SDK (`X-GT3-OpenRouter-Key`).
 - Not Lexiom 1.4 Bearer tokens.
 
+### Actor context (optional usage attribution)
+
+A host may pass `actor` in the options of `osng.proposeFromIntentUntilDone`, `osng.proposeFromCodebaseUntilDone`, `hanuman.modalChatUntilDone`, `hanuman.realizeUntilDone` (and their start / status calls), and as a trailing `{ actor }` argument to `hanuman.listRunEvidence` and `hanuman.fetchBudText`:
+
+```js
+{ actor: { github_user_id: 123, github_login: "octocat", repo_url: "https://github.com/acme/app", source: "tegria" } }
+```
+
+The SDK sends it as headers `X-GT3-Actor-GitHub-Id`, `X-GT3-Actor-GitHub-Login`, `X-GT3-Repo-Url`, `X-GT3-Actor-Source`. Without `actor`, no headers are sent and requests are unchanged (TRH does not send them).
+
+- GT3 trusts the claim in v0.1; no PAT or other GitHub credential is ever sent. Missing values are logged as `anonymous` / empty repository and never block a call.
+- GT3 binds the actor to each `run_id` it starts (propose, modal chat, build prepare / run) and copies `github_user_id`, `github_login`, `repo_url` onto every agent-ledger row of that run.
+- Per-call rows go to `logs/tegria_usage.jsonl` (`schema: gt3_tegria_usage.v1`). When `GT3_USAGE_PERSIST_DIR` is set (for example a Render persistent disk), the same rows and every ledger row are also appended under that directory.
+
 ---
 
 ## What this API is not

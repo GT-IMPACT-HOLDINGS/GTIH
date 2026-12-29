@@ -62,7 +62,7 @@ Exclude:
 - OSNs outside the resolved subgraph (sibling branches, unrelated roots) unless policy explicitly unions them
 - Demo evidence files as canonical instruction (they are inspection targets, not source text)
 
-Child order is always `graph.child_osn_ids` on each node.
+Child order is **derived** from who lists the node in `parent_osn_ids` (stable id sort under osn/0.4). Authored `graph.child_osn_ids` is not normative.
 
 ### 3.3 Default artifact contract
 
@@ -178,7 +178,7 @@ Shared strategy definitions live in the [Build Plugin Contract](Lexiom_1_3_Build
 
 1. Read Standard(s) fully (when included).
 2. Read Root fully.
-3. Pre-order DFS through Mid and Leaf nodes via `child_osn_ids`, drafting prose as each node is visited.
+3. Pre-order DFS through Mid and Leaf nodes via **derived** children, drafting prose as each node is visited.
 
 **In-prompt vs on-demand**
 

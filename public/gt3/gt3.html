@@ -2,7 +2,7 @@
 <html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8" />
-  <title>GT3 LM Ops Console (v13.11)</title>
+  <title>GT3 LM Ops Console (v13.12)</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="gt3-file-uuid" content="be6b35fe-4bad-4b03-85d0-9990a49ef546" />
   
@@ -567,6 +567,94 @@
       padding: 0.35rem 0.6rem;
       border-radius: 999px;
     }
+
+    /* Usage tab */
+    .gt3-usage-table-wrap {
+      max-height: 42vh;
+      overflow: auto;
+    }
+
+    .gt3-usage-table {
+      --bs-table-bg: transparent;
+      font-size: 0.78rem;
+      margin-bottom: 0;
+    }
+
+    .gt3-usage-table th {
+      color: var(--gt3-text-muted);
+      font-weight: 500;
+      position: sticky;
+      top: 0;
+      background: var(--gt3-card-bg);
+    }
+
+    .gt3-usage-num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Repositories and Users tables inside the owners card: same fixed columns, left-aligned. */
+    .gt3-usage-table-paired {
+      table-layout: fixed;
+      width: 100%;
+    }
+
+    .gt3-usage-table-paired th,
+    .gt3-usage-table-paired td,
+    .gt3-usage-table-paired .gt3-usage-num {
+      text-align: left;
+    }
+
+    .gt3-usage-table-paired td:first-child {
+      overflow-wrap: anywhere;
+    }
+
+    .gt3-usage-table-paired td:last-child {
+      text-align: right;
+    }
+
+    .gt3-usage-row-click {
+      cursor: pointer;
+    }
+
+    /* Same width as the tables inside .gt3-usage-subcard (1rem padding + 1px border) so columns line up. */
+    .gt3-usage-owners-wrap {
+      padding: 0 calc(1rem + 1px);
+    }
+
+    .gt3-usage-owner-name {
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
+    }
+
+    #tab-usage {
+      --gt3-usage-selected-bg: rgba(53, 197, 255, 0.12);
+    }
+
+    /* Repositories and Users always belong to the selected owner, so they share its highlight. */
+    .gt3-usage-row-selected td,
+    #usage-repos-body td,
+    #usage-users-body td {
+      background: var(--gt3-usage-selected-bg) !important;
+    }
+
+    .gt3-usage-muted {
+      color: var(--gt3-text-muted);
+      font-style: italic;
+    }
+
+    .gt3-usage-stat-value {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .gt3-usage-subcard {
+      border: 1px solid var(--gt3-border);
+      border-radius: 14px;
+      padding: 0.75rem 1rem;
+      background: rgba(255, 255, 255, 0.02);
+    }
   </style>
 </head>
 <body class="gt3-body">
@@ -619,6 +707,17 @@
         title="Training Examples"
       >
         <i class="bi bi-database"></i>
+      </button>
+
+      <button
+        type="button"
+        class="gt3-nav-btn"
+        data-tab-target="tab-usage"
+        data-bs-toggle="tooltip"
+        data-bs-placement="right"
+        title="Usage &amp; Cost"
+      >
+        <i class="bi bi-cash-coin"></i>
       </button>
 
       <div class="gt3-nav-spacer"></div>
@@ -1180,6 +1279,227 @@
                 aria-label="Training examples"
               ></div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: Usage & Cost -->
+      <section
+        id="tab-usage"
+        class="gt3-tab-panel"
+        aria-label="Usage and cost"
+      >
+        <div class="gt3-card mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+              <div class="gt3-card-title">Usage &amp; Cost</div>
+            </div>
+            <div class="d-flex align-items-stretch gap-2">
+              <select
+                id="usage-month"
+                class="form-select form-select-sm gt3-mono"
+                aria-label="Billing month"
+                style="min-width: 9rem;"
+              ></select>
+              <button
+                id="usage-refresh"
+                type="button"
+                class="btn btn-sm btn-outline-light gt3-small d-inline-flex align-items-center"
+                aria-label="Refresh"
+                title="Refresh"
+              ><i class="bi bi-arrow-clockwise"></i></button>
+              <button
+                id="usage-csv"
+                type="button"
+                class="btn btn-sm btn-outline-light gt3-small d-inline-flex align-items-center"
+                title="Export the month as one CSV: owners, repositories, users, runs and API calls"
+              >CSV</button>
+            </div>
+          </div>
+          <div
+            id="usage-error-alert"
+            class="alert alert-warning gt3-logs-alert mt-2 d-none"
+            role="alert"
+          ></div>
+          <div class="row g-3 mt-1">
+            <div class="col-6 col-md-2">
+              <div class="gt3-card-subtitle">Billable tokens</div>
+              <div id="usage-total-tokens" class="gt3-usage-stat-value gt3-mono">–</div>
+            </div>
+            <div class="col-6 col-md-2">
+              <div class="gt3-card-subtitle">Billed to owners</div>
+              <div id="usage-total-cost" class="gt3-usage-stat-value gt3-mono">–</div>
+            </div>
+            <div class="col-6 col-md-2">
+              <div class="gt3-card-subtitle">Cost Of Goods Sold</div>
+              <div id="usage-total-openrouter" class="gt3-usage-stat-value gt3-mono">–</div>
+            </div>
+            <div class="col-6 col-md-2">
+              <div class="gt3-card-subtitle">Margin</div>
+              <div id="usage-total-margin" class="gt3-usage-stat-value gt3-mono">–</div>
+            </div>
+            <div class="col-6 col-md-2">
+              <div class="gt3-card-subtitle">Unique users</div>
+              <div id="usage-total-users" class="gt3-usage-stat-value gt3-mono">–</div>
+            </div>
+            <div class="col-6 col-md-2">
+              <div class="gt3-card-subtitle">API calls</div>
+              <div id="usage-total-calls" class="gt3-usage-stat-value gt3-mono">–</div>
+            </div>
+          </div>
+          <div id="usage-missing-note" class="gt3-card-subtitle gt3-small mt-2 d-none"></div>
+        </div>
+
+        <div class="gt3-card mb-3">
+          <div class="gt3-card-title">Repository owners</div>
+          <div class="gt3-usage-table-wrap gt3-usage-owners-wrap mt-2">
+            <table class="table table-sm table-dark gt3-usage-table gt3-usage-table-paired">
+              <colgroup>
+                <col style="width: 22%;" />
+                <col span="6" style="width: 12%;" />
+                <col style="width: 6%;" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>Owner</th>
+                  <th class="gt3-usage-num">Price (USD/Token)</th>
+                  <th class="gt3-usage-num">API calls</th>
+                  <th class="gt3-usage-num">Tokens</th>
+                  <th class="gt3-usage-num">Billed</th>
+                  <th class="gt3-usage-num">COGS</th>
+                  <th class="gt3-usage-num">Margin</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="usage-owners-body"></tbody>
+            </table>
+          </div>
+
+          <div class="d-flex flex-column gap-3 mt-3">
+            <div class="gt3-usage-subcard">
+              <div class="gt3-usage-table-wrap">
+                <table class="table table-sm table-dark gt3-usage-table gt3-usage-table-paired">
+                  <colgroup>
+                    <col style="width: 22%;" />
+                    <col span="6" style="width: 12%;" />
+                    <col style="width: 6%;" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>Repository</th>
+                      <th class="gt3-usage-num">Users</th>
+                      <th class="gt3-usage-num">API calls</th>
+                      <th class="gt3-usage-num">Tokens</th>
+                      <th class="gt3-usage-num">Billed</th>
+                      <th class="gt3-usage-num">COGS</th>
+                      <th class="gt3-usage-num">Margin</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="usage-repos-body"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="gt3-usage-subcard">
+              <div class="gt3-usage-table-wrap">
+                <table class="table table-sm table-dark gt3-usage-table gt3-usage-table-paired">
+                  <colgroup>
+                    <col style="width: 22%;" />
+                    <col span="6" style="width: 12%;" />
+                    <col style="width: 6%;" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>User</th>
+                      <th class="gt3-usage-num">GitHub id</th>
+                      <th class="gt3-usage-num">API calls</th>
+                      <th class="gt3-usage-num">Tokens</th>
+                      <th class="gt3-usage-num">Billed</th>
+                      <th class="gt3-usage-num">COGS</th>
+                      <th class="gt3-usage-num">Margin</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="usage-users-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="usage-runs-card" class="gt3-card mb-3 d-none">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="gt3-card-title">Runs</div>
+              <div id="usage-runs-title" class="gt3-card-subtitle"></div>
+            </div>
+            <div class="d-flex gap-2">
+              <button id="usage-runs-close" type="button" class="btn btn-sm btn-outline-secondary gt3-small">Close</button>
+            </div>
+          </div>
+          <div class="gt3-usage-table-wrap mt-2">
+            <table class="table table-sm table-dark gt3-usage-table">
+              <thead>
+                <tr>
+                  <th>Last activity</th>
+                  <th>User</th>
+                  <th>Repository</th>
+                  <th>Action</th>
+                  <th class="gt3-usage-num">Calls</th>
+                  <th class="gt3-usage-num">Tokens</th>
+                  <th class="gt3-usage-num">Billed</th>
+                  <th class="gt3-usage-num">COGS</th>
+                  <th class="gt3-usage-num">Margin</th>
+                  <th>run_id</th>
+                </tr>
+              </thead>
+              <tbody id="usage-runs-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="gt3-card mb-3">
+          <div class="gt3-card-title">Prices</div>
+          <div class="gt3-card-subtitle">
+            USD per billable token. Changes apply to calls from now on; past calls keep the price in effect at the time.
+            Price editing is not access-controlled in v0.1.
+          </div>
+          <div
+            id="usage-prices-alert"
+            class="alert alert-warning gt3-logs-alert mt-2 d-none"
+            role="alert"
+          ></div>
+          <div class="row g-2 align-items-end mt-1">
+            <div class="col-12 col-md-3">
+              <label for="usage-price-owner" class="gt3-card-subtitle">Owner (empty = default)</label>
+              <input id="usage-price-owner" type="text" class="form-control form-control-sm gt3-mono" placeholder="e.g. acme" maxlength="39" />
+            </div>
+            <div class="col-6 col-md-2">
+              <label for="usage-price-value" class="gt3-card-subtitle">USD / token</label>
+              <input id="usage-price-value" type="number" class="form-control form-control-sm gt3-mono" step="0.000001" min="0" placeholder="0.00001" />
+            </div>
+            <div class="col-6 col-md-4">
+              <label for="usage-price-note" class="gt3-card-subtitle">Note</label>
+              <input id="usage-price-note" type="text" class="form-control form-control-sm" maxlength="200" />
+            </div>
+            <div class="col-12 col-md-3">
+              <button id="usage-price-apply" type="button" class="btn btn-sm btn-outline-primary w-100">Apply from now</button>
+            </div>
+          </div>
+          <div id="usage-price-status" class="gt3-card-subtitle gt3-small mt-1"></div>
+          <div class="gt3-usage-table-wrap mt-2">
+            <table class="table table-sm table-dark gt3-usage-table">
+              <thead>
+                <tr>
+                  <th>Effective from (UTC)</th>
+                  <th>Scope</th>
+                  <th class="gt3-usage-num">USD / token</th>
+                  <th>Note</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="usage-prices-body"></tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -2855,6 +3175,824 @@
       }, 5000);
     }
 
+    // --- Usage & Cost tab ------------------------------------------------------
+    // Loaded on demand only (first tab open, month change, Refresh); never in Live polling.
+    // Logins, URLs and notes are client-claimed: render with textContent only.
+    const USAGE_UNATTRIBUTED = '__unattributed__';
+    const USAGE_ANONYMOUS = 'anonymous';
+    let usageData = null;
+    let usagePrices = null;
+    let usageLoadedOnce = false;
+    let usageSelectedOwner = null;
+    let usageLoadToken = 0;
+    const usageViewRows = { owners: [], repos: [], users: [], runs: [] };
+
+    function gt3UsageEl(tag, className, text) {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined && text !== null) el.textContent = String(text);
+      return el;
+    }
+
+    function gt3UsageFmtTokens(n) {
+      return Number(n || 0).toLocaleString('en-US');
+    }
+
+    function gt3UsageFmtUsd(n) {
+      const v = Number(n || 0);
+      if (v === 0) return '$0.00';
+      const sign = v < 0 ? '-' : '';
+      const abs = Math.abs(v);
+      return sign + '$' + (abs < 1 ? abs.toFixed(4) : abs.toFixed(2));
+    }
+
+    function gt3UsageFmtMargin(billed, openrouter) {
+      const m = Number(billed || 0) - Number(openrouter || 0);
+      const or = Number(openrouter || 0);
+      const pct = or > 0 ? ' (' + ((m / or) * 100).toFixed(0) + '%)' : '';
+      return gt3UsageFmtUsd(m) + pct;
+    }
+
+    function gt3UsageOwnerLabel(owner) {
+      return owner === USAGE_UNATTRIBUTED ? 'Unattributed' : owner;
+    }
+
+    function gt3UsageRepoLabel(repoUrl) {
+      return repoUrl ? repoUrl.replace(/^https:\/\/github\.com\//, '') : '(no repository)';
+    }
+
+    // Repository name without the leading "<owner>/" (used inside the owner-scoped card).
+    function gt3UsageRepoShortLabel(repoUrl, owner) {
+      const full = gt3UsageRepoLabel(repoUrl);
+      const prefix = owner && owner !== USAGE_UNATTRIBUTED ? owner + '/' : '';
+      return prefix && full.toLowerCase().indexOf(prefix.toLowerCase()) === 0
+        ? full.slice(prefix.length)
+        : full;
+    }
+
+    function gt3UsageEntryAt(list, ts) {
+      let best = null;
+      (list || []).forEach((e) => {
+        if (e.effective_from <= ts && (!best || e.effective_from >= best.effective_from)) best = e;
+      });
+      return best;
+    }
+
+    function gt3UsagePriceNow(owner) {
+      if (!usagePrices) return null;
+      const now = new Date().toISOString();
+      const ownerEntry =
+        owner && owner !== USAGE_UNATTRIBUTED
+          ? gt3UsageEntryAt((usagePrices.owners || {})[owner], now)
+          : null;
+      if (ownerEntry && ownerEntry.usd_per_token !== null) return ownerEntry.usd_per_token;
+      const def = gt3UsageEntryAt(usagePrices.default, now);
+      return def ? def.usd_per_token : null;
+    }
+
+    function gt3UsageShowError(id, message) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (message) {
+        el.textContent = message;
+        el.classList.remove('d-none');
+      } else {
+        el.textContent = '';
+        el.classList.add('d-none');
+      }
+    }
+
+    /** Groups cells by keyFn, summing tokens/cost/runs and collecting distinct users/repos. */
+    function gt3UsageGroup(cells, keyFn, init) {
+      const map = new Map();
+      cells.forEach((c) => {
+        const key = keyFn(c);
+        let g = map.get(key);
+        if (!g) {
+          g = Object.assign(
+            {
+              users: new Set(),
+              repos: new Set(),
+              runs: 0,
+              calls: 0,
+              tokens: 0,
+              cost_usd: 0,
+              openrouter_cost_usd: 0
+            },
+            init(c)
+          );
+          map.set(key, g);
+        }
+        g.users.add(c.user);
+        if (c.repo_url) g.repos.add(c.repo_url);
+        g.runs += c.runs || 0;
+        g.calls += c.calls || 0;
+        g.tokens += c.tokens || 0;
+        g.cost_usd += c.cost_usd || 0;
+        g.openrouter_cost_usd += c.openrouter_cost_usd || 0;
+      });
+      return Array.from(map.values()).sort((a, b) => b.cost_usd - a.cost_usd);
+    }
+
+    function gt3UsageUnattributedLast(rows) {
+      return rows
+        .filter((r) => r.owner !== USAGE_UNATTRIBUTED)
+        .concat(rows.filter((r) => r.owner === USAGE_UNATTRIBUTED));
+    }
+
+    function gt3UsageAppendCells(tr, values) {
+      values.forEach((v) => {
+        const td = gt3UsageEl('td', v.num ? 'gt3-usage-num gt3-mono' : v.className || '', v.text);
+        tr.appendChild(td);
+      });
+    }
+
+    function gt3UsageEmptyRow(tbody, cols, text) {
+      const tr = gt3UsageEl('tr');
+      const td = gt3UsageEl('td', 'gt3-usage-muted', text);
+      td.colSpan = cols;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+
+    function gt3UsageRunsButton(onClick) {
+      const td = gt3UsageEl('td', 'text-end');
+      const btn = gt3UsageEl('button', 'btn btn-sm btn-outline-light gt3-small py-0', 'Runs');
+      btn.type = 'button';
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onClick();
+      });
+      td.appendChild(btn);
+      return td;
+    }
+
+    function gt3UsageRender() {
+      const data = usageData;
+      if (!data) return;
+      const totals = data.totals || {};
+      document.getElementById('usage-total-tokens').textContent = gt3UsageFmtTokens(totals.tokens);
+      document.getElementById('usage-total-cost').textContent = gt3UsageFmtUsd(totals.cost_usd);
+      document.getElementById('usage-total-openrouter').textContent = gt3UsageFmtUsd(totals.openrouter_cost_usd);
+      document.getElementById('usage-total-margin').textContent = gt3UsageFmtMargin(
+        totals.cost_usd,
+        totals.openrouter_cost_usd
+      );
+      document.getElementById('usage-total-users').textContent = gt3UsageFmtTokens(totals.unique_users);
+      document.getElementById('usage-total-calls').textContent = gt3UsageFmtTokens(totals.calls);
+
+      const missingEl = document.getElementById('usage-missing-note');
+      const notes = [];
+      if (data.rows_missing_tokens > 0) {
+        notes.push(
+          data.rows_missing_tokens +
+            ' completed model call(s) this month reported no token usage and are not costed.'
+        );
+      }
+      if (data.rows_missing_openrouter_cost > 0) {
+        notes.push(
+          data.rows_missing_openrouter_cost +
+            ' call(s) had no OpenRouter cost figure; their OpenRouter cost counts as $0.'
+        );
+      }
+      if (data.rows_excluded_user_key > 0) {
+        notes.push(
+          data.rows_excluded_user_key +
+            ' call(s) paid with a user\'s own OpenRouter key are excluded (v0.1).'
+        );
+      }
+      if (notes.length) {
+        missingEl.textContent = notes.join(' ');
+        missingEl.classList.remove('d-none');
+      } else {
+        missingEl.classList.add('d-none');
+      }
+
+      const cells = Array.isArray(data.cells) ? data.cells : [];
+
+      // Owners
+      const owners = gt3UsageGroup(cells, (c) => c.owner, (c) => ({ owner: c.owner }));
+      if (!owners.some((o) => o.owner === usageSelectedOwner)) {
+        usageSelectedOwner = owners.length ? owners[0].owner : null;
+      }
+      const ownerLabel = usageSelectedOwner ? gt3UsageOwnerLabel(usageSelectedOwner) : '–';
+      usageViewRows.owners = owners.map((o) => ({
+        owner: gt3UsageOwnerLabel(o.owner),
+        unique_users: o.users.size,
+        repositories: o.repos.size,
+        api_calls: o.calls,
+        tokens: o.tokens,
+        billed_usd: o.cost_usd.toFixed(6),
+        openrouter_usd: o.openrouter_cost_usd.toFixed(6),
+        margin_usd: (o.cost_usd - o.openrouter_cost_usd).toFixed(6),
+        price_now_usd_per_token: gt3UsagePriceNow(o.owner)
+      }));
+      const ownersBody = document.getElementById('usage-owners-body');
+      ownersBody.replaceChildren();
+      if (!owners.length) gt3UsageEmptyRow(ownersBody, 8, 'No billable usage this month.');
+      owners.forEach((o) => {
+        const tr = gt3UsageEl('tr', 'gt3-usage-row-click');
+        if (o.owner === usageSelectedOwner) tr.classList.add('gt3-usage-row-selected');
+        const price = gt3UsagePriceNow(o.owner);
+        gt3UsageAppendCells(tr, [
+          {
+            text: gt3UsageOwnerLabel(o.owner),
+            className: o.owner === USAGE_UNATTRIBUTED ? 'gt3-usage-muted' : 'gt3-mono'
+          },
+          { text: price === null ? '–' : String(price), num: true },
+          { text: gt3UsageFmtTokens(o.calls), num: true },
+          { text: gt3UsageFmtTokens(o.tokens), num: true },
+          { text: gt3UsageFmtUsd(o.cost_usd), num: true },
+          { text: gt3UsageFmtUsd(o.openrouter_cost_usd), num: true },
+          { text: gt3UsageFmtUsd(o.cost_usd - o.openrouter_cost_usd), num: true }
+        ]);
+        const nameCell = tr.firstElementChild;
+        nameCell.title =
+          'Unique users: ' + gt3UsageFmtTokens(o.users.size) +
+          '\nRepositories: ' + gt3UsageFmtTokens(o.repos.size);
+        nameCell.classList.add('gt3-usage-owner-name');
+        tr.appendChild(
+          gt3UsageRunsButton(() =>
+            gt3UsageOpenRuns({ owner: o.owner }, 'Owner ' + gt3UsageOwnerLabel(o.owner))
+          )
+        );
+        tr.addEventListener('click', () => {
+          if (usageSelectedOwner === o.owner) return;
+          usageSelectedOwner = o.owner;
+          gt3UsageRender();
+        });
+        ownersBody.appendChild(tr);
+      });
+
+      const scoped = cells.filter((c) => c.owner === usageSelectedOwner);
+
+      // Repositories
+      const repos = gt3UsageUnattributedLast(
+        gt3UsageGroup(
+          scoped,
+          (c) => c.owner + '\u0000' + c.repo_url,
+          (c) => ({ owner: c.owner, repo_url: c.repo_url })
+        )
+      );
+      usageViewRows.repos = repos.map((r) => ({
+        repository: r.repo_url || '(no repository)',
+        owner: gt3UsageOwnerLabel(r.owner),
+        unique_users: r.users.size,
+        api_calls: r.calls,
+        tokens: r.tokens,
+        billed_usd: r.cost_usd.toFixed(6),
+        openrouter_usd: r.openrouter_cost_usd.toFixed(6),
+        margin_usd: (r.cost_usd - r.openrouter_cost_usd).toFixed(6)
+      }));
+      const reposBody = document.getElementById('usage-repos-body');
+      reposBody.replaceChildren();
+      if (!repos.length) gt3UsageEmptyRow(reposBody, 8, 'No repositories.');
+      repos.forEach((r) => {
+        const tr = gt3UsageEl('tr');
+        gt3UsageAppendCells(tr, [
+          {
+            text: gt3UsageRepoShortLabel(r.repo_url, r.owner),
+            className: r.repo_url ? 'gt3-mono' : 'gt3-usage-muted'
+          },
+          { text: gt3UsageFmtTokens(r.users.size), num: true },
+          { text: gt3UsageFmtTokens(r.calls), num: true },
+          { text: gt3UsageFmtTokens(r.tokens), num: true },
+          { text: gt3UsageFmtUsd(r.cost_usd), num: true },
+          { text: gt3UsageFmtUsd(r.openrouter_cost_usd), num: true },
+          { text: gt3UsageFmtUsd(r.cost_usd - r.openrouter_cost_usd), num: true }
+        ]);
+        tr.appendChild(
+          gt3UsageRunsButton(() =>
+            gt3UsageOpenRuns(
+              { owner: r.owner, repo_url: r.repo_url },
+              'Repository ' + gt3UsageRepoLabel(r.repo_url)
+            )
+          )
+        );
+        reposBody.appendChild(tr);
+      });
+
+      // Users
+      const users = gt3UsageGroup(scoped, (c) => c.user, (c) => ({ user: c.user, login: c.login }));
+      users.forEach((u) => {
+        const latest = scoped.find((c) => c.user === u.user && c.login);
+        if (latest) u.login = latest.login;
+      });
+      usageViewRows.users = users.map((u) => ({
+        login: u.login || (u.user === USAGE_ANONYMOUS ? USAGE_ANONYMOUS : ''),
+        github_id: u.user === USAGE_ANONYMOUS ? '' : u.user,
+        api_calls: u.calls,
+        tokens: u.tokens,
+        billed_usd: u.cost_usd.toFixed(6),
+        openrouter_usd: u.openrouter_cost_usd.toFixed(6),
+        margin_usd: (u.cost_usd - u.openrouter_cost_usd).toFixed(6)
+      }));
+      const usersBody = document.getElementById('usage-users-body');
+      usersBody.replaceChildren();
+      if (!users.length) gt3UsageEmptyRow(usersBody, 8, 'No users.');
+      users.forEach((u) => {
+        const tr = gt3UsageEl('tr');
+        const anonymous = u.user === USAGE_ANONYMOUS;
+        gt3UsageAppendCells(tr, [
+          {
+            text: u.login || (anonymous ? USAGE_ANONYMOUS : '(unknown)'),
+            className: anonymous ? 'gt3-usage-muted' : 'gt3-mono'
+          },
+          { text: anonymous ? '–' : u.user, num: true },
+          { text: gt3UsageFmtTokens(u.calls), num: true },
+          { text: gt3UsageFmtTokens(u.tokens), num: true },
+          { text: gt3UsageFmtUsd(u.cost_usd), num: true },
+          { text: gt3UsageFmtUsd(u.openrouter_cost_usd), num: true },
+          { text: gt3UsageFmtUsd(u.cost_usd - u.openrouter_cost_usd), num: true }
+        ]);
+        tr.appendChild(
+          gt3UsageRunsButton(() =>
+            gt3UsageOpenRuns(
+              { owner: usageSelectedOwner || '', user: u.user },
+              'User ' + (u.login || u.user) + ' · owner ' + ownerLabel
+            )
+          )
+        );
+        usersBody.appendChild(tr);
+      });
+    }
+
+    function gt3UsageRenderMonths() {
+      const sel = document.getElementById('usage-month');
+      if (!sel || !usageData) return;
+      const months = Array.isArray(usageData.months_available) ? usageData.months_available : [];
+      if (months.indexOf(usageData.month) < 0) months.unshift(usageData.month);
+      sel.replaceChildren();
+      months.forEach((m) => {
+        const opt = gt3UsageEl('option', null, m);
+        opt.value = m;
+        if (m === usageData.month) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    async function gt3UsageLoad() {
+      usageLoadedOnce = true;
+      const token = ++usageLoadToken;
+      const sel = document.getElementById('usage-month');
+      const month = sel && sel.value ? sel.value : '';
+      try {
+        const [usageResp] = await Promise.all([
+          fetch('/ops/usage' + (month ? '?month=' + encodeURIComponent(month) : ''), {
+            cache: 'no-store'
+          }),
+          gt3UsageLoadPrices()
+        ]);
+        if (!usageResp.ok) {
+          const body = await usageResp.json().catch(() => ({}));
+          throw new Error((body && body.detail) || 'HTTP ' + usageResp.status);
+        }
+        const data = await usageResp.json();
+        if (token !== usageLoadToken) return;
+        usageData = data;
+        gt3UsageShowError('usage-error-alert', null);
+        gt3UsageRenderMonths();
+        gt3UsageRender();
+      } catch (e) {
+        console.warn('[gt3] /ops/usage error:', e);
+        gt3UsageShowError(
+          'usage-error-alert',
+          'Could not load usage: ' + (e && e.message ? e.message : String(e))
+        );
+      }
+    }
+
+    async function gt3UsageOpenRuns(filter, label) {
+      const card = document.getElementById('usage-runs-card');
+      const body = document.getElementById('usage-runs-body');
+      const title = document.getElementById('usage-runs-title');
+      if (!card || !body || !usageData) return;
+      title.textContent = label + ' · ' + usageData.month + ' · loading…';
+      card.classList.remove('d-none');
+      body.replaceChildren();
+      const params = new URLSearchParams({ month: usageData.month });
+      if (filter.owner) params.set('owner', filter.owner);
+      if (filter.repo_url) params.set('repo_url', filter.repo_url);
+      if (filter.user) params.set('user', filter.user);
+      try {
+        const resp = await fetch('/ops/usage/runs?' + params.toString(), { cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        const runs = Array.isArray(data.runs) ? data.runs : [];
+        title.textContent = label + ' · ' + usageData.month + ' · ' + runs.length + ' run(s)';
+        usageViewRows.runs = runs.map((r) => ({
+          last_activity_utc: r.last_ts,
+          first_activity_utc: r.first_ts,
+          login: r.login || r.user,
+          github_id: r.user === USAGE_ANONYMOUS ? '' : r.user,
+          owner: gt3UsageOwnerLabel(r.owner),
+          repository: r.repo_url || '',
+          action: r.action,
+          calls: r.calls,
+          tokens: r.tokens,
+          billed_usd: Number(r.cost_usd || 0).toFixed(6),
+          openrouter_usd: Number(r.openrouter_cost_usd || 0).toFixed(6),
+          margin_usd: (Number(r.cost_usd || 0) - Number(r.openrouter_cost_usd || 0)).toFixed(6),
+          run_id: r.run_id || ''
+        }));
+        if (!runs.length) gt3UsageEmptyRow(body, 10, 'No runs.');
+        runs.forEach((r) => {
+          const tr = gt3UsageEl('tr');
+          gt3UsageAppendCells(tr, [
+            { text: gt3FormatHumanTime(r.last_ts), className: 'gt3-mono' },
+            { text: r.login || r.user, className: 'gt3-mono' },
+            { text: gt3UsageRepoLabel(r.repo_url), className: r.repo_url ? 'gt3-mono' : 'gt3-usage-muted' },
+            { text: r.action },
+            { text: gt3UsageFmtTokens(r.calls), num: true },
+            { text: gt3UsageFmtTokens(r.tokens), num: true },
+            { text: gt3UsageFmtUsd(r.cost_usd), num: true },
+            { text: gt3UsageFmtUsd(r.openrouter_cost_usd), num: true },
+            {
+              text: gt3UsageFmtUsd(Number(r.cost_usd || 0) - Number(r.openrouter_cost_usd || 0)),
+              num: true
+            },
+            { text: r.run_id || '(no run)', className: 'gt3-mono' }
+          ]);
+          body.appendChild(tr);
+        });
+      } catch (e) {
+        title.textContent = label + ' · failed to load runs: ' + (e && e.message ? e.message : String(e));
+      }
+    }
+
+    async function gt3UsageLoadPrices() {
+      try {
+        const resp = await fetch('/ops/usage/prices', { cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        usagePrices = await resp.json();
+        gt3UsageShowError('usage-prices-alert', null);
+        gt3UsageRenderPrices();
+      } catch (e) {
+        console.warn('[gt3] /ops/usage/prices error:', e);
+        gt3UsageShowError(
+          'usage-prices-alert',
+          'Could not load prices: ' + (e && e.message ? e.message : String(e))
+        );
+      }
+    }
+
+    function gt3UsageRenderPrices() {
+      const body = document.getElementById('usage-prices-body');
+      if (!body || !usagePrices) return;
+      const rows = [];
+      (usagePrices.default || []).forEach((e) => rows.push({ scope: null, entry: e }));
+      Object.keys(usagePrices.owners || {}).forEach((owner) => {
+        (usagePrices.owners[owner] || []).forEach((e) => rows.push({ scope: owner, entry: e }));
+      });
+      rows.sort((a, b) =>
+        a.entry.effective_from < b.entry.effective_from ? 1 : a.entry.effective_from > b.entry.effective_from ? -1 : 0
+      );
+      const now = new Date().toISOString();
+      body.replaceChildren();
+      rows.forEach(({ scope, entry }) => {
+        const tr = gt3UsageEl('tr');
+        const removed = entry.usd_per_token === null;
+        gt3UsageAppendCells(tr, [
+          { text: entry.effective_from.replace('T', ' ').replace(/\.\d+Z$/, 'Z'), className: 'gt3-mono' },
+          { text: scope ? scope : 'Default (all owners)', className: scope ? 'gt3-mono' : '' },
+          { text: removed ? 'override removed' : String(entry.usd_per_token), num: true },
+          { text: entry.note || '' }
+        ]);
+        const actionTd = gt3UsageEl('td', 'text-end');
+        const current = scope ? gt3UsageEntryAt(usagePrices.owners[scope], now) : null;
+        if (scope && current === entry && !removed) {
+          const btn = gt3UsageEl('button', 'btn btn-sm btn-outline-secondary gt3-small py-0', 'Remove override');
+          btn.type = 'button';
+          btn.addEventListener('click', () => gt3UsageApplyPrice({ owner: scope, usd_per_token: null, note: 'override removed' }));
+          actionTd.appendChild(btn);
+        }
+        tr.appendChild(actionTd);
+        body.appendChild(tr);
+      });
+    }
+
+    async function gt3UsageApplyPrice(payload) {
+      const statusEl = document.getElementById('usage-price-status');
+      let body = payload;
+      if (!body) {
+        const owner = (document.getElementById('usage-price-owner').value || '').trim().toLowerCase();
+        const raw = (document.getElementById('usage-price-value').value || '').trim();
+        const note = (document.getElementById('usage-price-note').value || '').trim();
+        const value = Number(raw);
+        if (!raw || !Number.isFinite(value) || value <= 0 || value >= 1) {
+          statusEl.textContent = 'Enter a price between 0 and 1 USD per token.';
+          return;
+        }
+        body = { owner: owner || null, usd_per_token: value, note };
+      }
+      statusEl.textContent = 'Saving price…';
+      try {
+        const resp = await fetch('/ops/usage/prices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error((data && data.detail) || 'HTTP ' + resp.status);
+        usagePrices = data;
+        statusEl.textContent =
+          'Saved: ' + (body.owner ? body.owner : 'default') + ' = ' +
+          (body.usd_per_token === null ? 'default price' : body.usd_per_token + ' USD/token') +
+          ' from now on.';
+        if (!payload) {
+          document.getElementById('usage-price-value').value = '';
+          document.getElementById('usage-price-note').value = '';
+        }
+        gt3UsageRenderPrices();
+        gt3UsageRender();
+      } catch (e) {
+        statusEl.textContent = 'Failed to save price: ' + (e && e.message ? e.message : String(e));
+      }
+    }
+
+    function gt3UsageCsvCell(value) {
+      if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+      let s = value === null || value === undefined ? '' : String(value);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+
+    const USAGE_CSV_COLUMNS = [
+      'level', 'owner', 'repository', 'user_login', 'github_user_id', 'run_id', 'call_id',
+      'ts', 'first_ts', 'last_ts', 'action', 'pass', 'plugin_id', 'model', 'status',
+      'users', 'repositories', 'runs', 'api_calls',
+      'prompt_tokens', 'completion_tokens', 'tokens',
+      'usd_per_token', 'billed_usd', 'openrouter_usd', 'margin_usd',
+      'rows_missing_tokens', 'rows_missing_openrouter_cost', 'rows_excluded_user_key'
+    ];
+
+    function gt3UsageCsvNode(keys) {
+      return Object.assign(
+        {
+          users: new Set(),
+          repos: new Set(),
+          runs: new Set(),
+          calls: 0,
+          prompt_tokens: 0,
+          completion_tokens: 0,
+          tokens: 0,
+          cost_usd: 0,
+          openrouter_cost_usd: 0,
+          first_ts: '',
+          last_ts: '',
+          children: new Map()
+        },
+        keys
+      );
+    }
+
+    function gt3UsageCsvAdd(node, call) {
+      node.users.add(call.user);
+      if (call.repo_url) node.repos.add(call.repo_url);
+      if (call.run_id) node.runs.add(call.run_id);
+      node.calls += 1;
+      node.prompt_tokens += call.prompt_tokens || 0;
+      node.completion_tokens += call.completion_tokens || 0;
+      node.tokens += call.tokens || 0;
+      node.cost_usd += call.cost_usd || 0;
+      node.openrouter_cost_usd += call.openrouter_cost_usd || 0;
+      if (!node.first_ts || call.ts < node.first_ts) node.first_ts = call.ts;
+      if (!node.last_ts || call.ts > node.last_ts) node.last_ts = call.ts;
+    }
+
+    function gt3UsageCsvChild(parent, key, keys) {
+      let child = parent.children.get(key);
+      if (!child) {
+        child = gt3UsageCsvNode(keys);
+        parent.children.set(key, child);
+      }
+      return child;
+    }
+
+    function gt3UsageCsvSums(node) {
+      const usd = (n) => Number(n.toFixed(8));
+      return {
+        api_calls: node.calls,
+        prompt_tokens: node.prompt_tokens,
+        completion_tokens: node.completion_tokens,
+        tokens: node.tokens,
+        billed_usd: usd(node.cost_usd),
+        openrouter_usd: usd(node.openrouter_cost_usd),
+        margin_usd: usd(node.cost_usd - node.openrouter_cost_usd)
+      };
+    }
+
+    function gt3UsageCsvByCost(map) {
+      return Array.from(map.values()).sort((a, b) => b.cost_usd - a.cost_usd);
+    }
+
+    /**
+     * One flat CSV for the selected month: total → owner → repository → user → run → call,
+     * depth-first, plus owner_user rows (a user's usage across the owner's repositories).
+     * Filter on `level` before summing a column; every level repeats the usage below it.
+     */
+    function gt3UsageBuildCsv(calls, runs) {
+      const actionByRun = new Map();
+      runs.forEach((r) => {
+        if (r.run_id) actionByRun.set(r.run_id, r.action);
+      });
+      const loginOf = (c) => c.login || (c.user === USAGE_ANONYMOUS ? USAGE_ANONYMOUS : '');
+      const idOf = (user) => (user === USAGE_ANONYMOUS ? '' : user);
+
+      const root = gt3UsageCsvNode({});
+      calls.forEach((c) => {
+        const owner = gt3UsageCsvChild(root, c.owner, { owner: c.owner });
+        const repo = gt3UsageCsvChild(owner, c.repo_url, { owner: c.owner, repo_url: c.repo_url });
+        const user = gt3UsageCsvChild(repo, c.user, { user: c.user, login: '' });
+        const run = gt3UsageCsvChild(user, c.run_id || '', { run_id: c.run_id || '' });
+        if (!owner.ownerUsers) owner.ownerUsers = new Map();
+        const ownerUser = owner.ownerUsers.get(c.user) || gt3UsageCsvNode({ user: c.user, login: '' });
+        owner.ownerUsers.set(c.user, ownerUser);
+        [root, owner, repo, user, run, ownerUser].forEach((n) => gt3UsageCsvAdd(n, c));
+        if (c.login) {
+          user.login = c.login;
+          ownerUser.login = c.login;
+        }
+        run.children.set(run.children.size, c);
+      });
+
+      const rows = [];
+      rows.push(
+        Object.assign(
+          {
+            level: 'total',
+            first_ts: root.first_ts,
+            last_ts: root.last_ts,
+            users: root.users.size,
+            repositories: root.repos.size,
+            runs: root.runs.size,
+            rows_missing_tokens: usageData ? usageData.rows_missing_tokens || 0 : '',
+            rows_missing_openrouter_cost: usageData ? usageData.rows_missing_openrouter_cost || 0 : '',
+            rows_excluded_user_key: usageData ? usageData.rows_excluded_user_key || 0 : ''
+          },
+          gt3UsageCsvSums(root)
+        )
+      );
+      gt3UsageCsvByCost(root.children).forEach((o) => {
+        const ownerLabel = gt3UsageOwnerLabel(o.owner);
+        const price = gt3UsagePriceNow(o.owner);
+        rows.push(
+          Object.assign(
+            {
+              level: 'owner',
+              owner: ownerLabel,
+              first_ts: o.first_ts,
+              last_ts: o.last_ts,
+              users: o.users.size,
+              repositories: o.repos.size,
+              runs: o.runs.size,
+              usd_per_token: price === null ? '' : price
+            },
+            gt3UsageCsvSums(o)
+          )
+        );
+        gt3UsageCsvByCost(o.children).forEach((r) => {
+          const repoLabel = r.repo_url ? gt3UsageRepoLabel(r.repo_url) : '';
+          rows.push(
+            Object.assign(
+              {
+                level: 'repository',
+                owner: ownerLabel,
+                repository: repoLabel,
+                first_ts: r.first_ts,
+                last_ts: r.last_ts,
+                users: r.users.size,
+                runs: r.runs.size
+              },
+              gt3UsageCsvSums(r)
+            )
+          );
+          gt3UsageCsvByCost(r.children).forEach((u) => {
+            const userKeys = {
+              owner: ownerLabel,
+              repository: repoLabel,
+              user_login: u.login || (u.user === USAGE_ANONYMOUS ? USAGE_ANONYMOUS : ''),
+              github_user_id: idOf(u.user)
+            };
+            rows.push(
+              Object.assign(
+                { level: 'user', first_ts: u.first_ts, last_ts: u.last_ts, runs: u.runs.size },
+                userKeys,
+                gt3UsageCsvSums(u)
+              )
+            );
+            Array.from(u.children.values())
+              .sort((a, b) => (a.first_ts < b.first_ts ? -1 : a.first_ts > b.first_ts ? 1 : 0))
+              .forEach((run) => {
+                rows.push(
+                  Object.assign(
+                    {
+                      level: 'run',
+                      run_id: run.run_id,
+                      first_ts: run.first_ts,
+                      last_ts: run.last_ts,
+                      action: run.run_id ? actionByRun.get(run.run_id) || 'unknown' : ''
+                    },
+                    userKeys,
+                    gt3UsageCsvSums(run)
+                  )
+                );
+                run.children.forEach((c) => {
+                  const or = c.openrouter_cost_usd;
+                  rows.push(
+                    Object.assign({}, userKeys, {
+                      level: 'call',
+                      user_login: loginOf(c) || userKeys.user_login,
+                      run_id: c.run_id || '',
+                      call_id: c.call_id || '',
+                      ts: c.ts,
+                      pass: c.pass || '',
+                      plugin_id: c.plugin_id || '',
+                      model: c.model || '',
+                      status: c.status || '',
+                      api_calls: 1,
+                      prompt_tokens: c.prompt_tokens || 0,
+                      completion_tokens: c.completion_tokens || 0,
+                      tokens: c.tokens || 0,
+                      usd_per_token: c.usd_per_token,
+                      billed_usd: Number((c.cost_usd || 0).toFixed(8)),
+                      openrouter_usd: or === null || or === undefined ? '' : Number(or.toFixed(8)),
+                      margin_usd: Number(((c.cost_usd || 0) - (or || 0)).toFixed(8))
+                    })
+                  );
+                });
+              });
+          });
+        });
+        gt3UsageCsvByCost(o.ownerUsers || new Map()).forEach((ou) => {
+          rows.push(
+            Object.assign(
+              {
+                level: 'owner_user',
+                owner: ownerLabel,
+                user_login: ou.login || (ou.user === USAGE_ANONYMOUS ? USAGE_ANONYMOUS : ''),
+                github_user_id: idOf(ou.user),
+                first_ts: ou.first_ts,
+                last_ts: ou.last_ts,
+                repositories: ou.repos.size,
+                runs: ou.runs.size
+              },
+              gt3UsageCsvSums(ou)
+            )
+          );
+        });
+      });
+
+      const lines = [USAGE_CSV_COLUMNS.join(',')].concat(
+        rows.map((r) => USAGE_CSV_COLUMNS.map((h) => gt3UsageCsvCell(r[h])).join(','))
+      );
+      return lines.join('\r\n') + '\r\n';
+    }
+
+    async function gt3UsageCsv() {
+      if (!usageData) return;
+      const btn = document.getElementById('usage-csv');
+      const month = usageData.month;
+      const q = '?month=' + encodeURIComponent(month);
+      if (btn) btn.disabled = true;
+      gt3UsageShowError('usage-error-alert', '');
+      try {
+        const [callsResp, runsResp] = await Promise.all([
+          fetch('/ops/usage/calls' + q, { cache: 'no-store' }),
+          fetch('/ops/usage/runs' + q + '&all=1', { cache: 'no-store' })
+        ]);
+        if (!callsResp.ok || !runsResp.ok) {
+          const bad = !callsResp.ok ? callsResp : runsResp;
+          const body = await bad.json().catch(() => ({}));
+          throw new Error((body && body.detail) || 'HTTP ' + bad.status);
+        }
+        const callsData = await callsResp.json();
+        const runsData = await runsResp.json();
+        const csv = gt3UsageBuildCsv(
+          Array.isArray(callsData.calls) ? callsData.calls : [],
+          Array.isArray(runsData.runs) ? runsData.runs : []
+        );
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download =
+          'gt3-usage-' + month + '_exported-' +
+          new Date().toISOString().replace(/[:.]/g, '').slice(0, 15) + 'Z.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (e) {
+        gt3UsageShowError(
+          'usage-error-alert',
+          'CSV export failed: ' + (e && e.message ? e.message : String(e))
+        );
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
     // --- Navigation & init ---------------------------------------------------
     document.addEventListener('DOMContentLoaded', () => {
       // Bootstrap tooltips
@@ -2885,6 +4023,10 @@
             panel.classList.remove('active');
           }
         });
+
+        if (targetId === 'tab-usage' && !usageLoadedOnce) {
+          gt3UsageLoad();
+        }
       }
 
       navButtons.forEach((btn) => {
@@ -2992,6 +4134,37 @@
           gt3ApplyMbts();
         });
       }
+
+      // Usage & Cost tab (on demand; not part of Live polling)
+      const usageMonthSel = document.getElementById('usage-month');
+      if (usageMonthSel) {
+        usageMonthSel.addEventListener('change', () => {
+          usageSelectedOwner = null;
+          document.getElementById('usage-runs-card').classList.add('d-none');
+          gt3UsageLoad();
+        });
+      }
+      const usageRefreshBtn = document.getElementById('usage-refresh');
+      if (usageRefreshBtn) {
+        usageRefreshBtn.addEventListener('click', () => {
+          gt3UsageLoad();
+        });
+      }
+      const usageRunsClose = document.getElementById('usage-runs-close');
+      if (usageRunsClose) {
+        usageRunsClose.addEventListener('click', () => {
+          document.getElementById('usage-runs-card').classList.add('d-none');
+          usageViewRows.runs = [];
+        });
+      }
+      const usagePriceApply = document.getElementById('usage-price-apply');
+      if (usagePriceApply) {
+        usagePriceApply.addEventListener('click', () => {
+          gt3UsageApplyPrice(null);
+        });
+      }
+      const usageCsvBtn = document.getElementById('usage-csv');
+      if (usageCsvBtn) usageCsvBtn.addEventListener('click', gt3UsageCsv);
 
       // Initial fetch + polling
       gt3DashboardRefresh();

@@ -79,6 +79,21 @@ import {
 import { readAgentRuntimeBringup } from './lib/gt3AgentRuntimeBringup.js';
 import { handleAgentChatCompletions } from './lib/gt3AgentOpenAiProxy.js';
 import {
+  ACTOR_HEADERS,
+  actorFromRequest,
+  createRunActorRegistry
+} from './lib/gt3ActorContext.js';
+import { appendPersistMirror, createUsageLog } from './lib/gt3UsageLog.js';
+import { createPriceStore, priceAt } from './lib/gt3UsagePrices.js';
+import {
+  aggregateMonth,
+  callsFor,
+  createUsageSource,
+  currentMonth,
+  isValidMonth,
+  runsFor
+} from './lib/gt3UsageAggregate.js';
+import {
   getAgentMbtsById,
   getRuntimeAgentMbts,
   listAgentMbts,
@@ -241,7 +256,8 @@ const CORS_ALLOW_HEADERS = [
   'X-GT3-Tenant',
   'X-GT3-Data-Track',
   'X-GT3-Consent-Version',
-  'X-Lexiom-Persona-Mode'
+  'X-Lexiom-Persona-Mode',
+  ...ACTOR_HEADERS
 ];
 
 const CORS_ORIGINS = (
@@ -267,6 +283,10 @@ try {
 } catch {}
 const LOG_DIR = path.join(__dirname, 'logs');
 await fsp.mkdir(LOG_DIR, { recursive: true }).catch(() => {});
+const runActors = createRunActorRegistry(LOG_DIR);
+const usageLog = createUsageLog(LOG_DIR);
+const usagePrices = createPriceStore(LOG_DIR);
+const usageSource = createUsageSource({ ledgerPath: LEDGER_PATH, logDir: LOG_DIR });
 
 // Directory for persisted training examples
 const TRAINING_DIR = path.join(__dirname, 'training_examples');
@@ -520,6 +540,36 @@ async function ledgerLog(event) {
   await fsp.appendFile(LEDGER_PATH, line, 'utf-8').catch(e =>
     console.error('ledger_error', e)
   );
+  await appendPersistMirror('ledger.jsonl', line);
+}
+
+/**
+ * Usage attribution around a labor-starting route: bind actor to the run, append a usage row.
+ * Never changes the route's response or status.
+ */
+async function recordUsage(req, action, { runId, ok, status, started, detail, bind = true }) {
+  const actor = actorFromRequest(req);
+  // An unclaimed (anonymous) call never overwrites an existing binding for the run.
+  if (bind && ok && runId && (actor.claimed || !runActors.actorForRun(runId))) {
+    await runActors.bindRunActor(runId, actor);
+  }
+  await usageLog.appendUsage({
+    action,
+    actor,
+    run_id: runId || null,
+    ok,
+    status,
+    latency_ms: Date.now() - started,
+    detail: ok ? null : detail
+  });
+}
+
+function modalChatAction(body) {
+  if (body && body.mode === 'modal_chat') {
+    return body.contract === 'edit_osng' ? 'edit_osng' : 'lineage_readonly';
+  }
+  if (body && body.mode === 'expand') return 'expand_osn';
+  return 'propose_intent';
 }
 
 async function appendLog(file, section, content) {
@@ -1134,6 +1184,7 @@ app.post('/v1/chat/completions', async (req, res) => {
     logDir: LOG_DIR,
     ledgerLog,
     recordOpsEvent,
+    actorForRun: runActors.actorForRun,
     destination: GT3_AGENT_LM_DESTINATION,
     observabilityMaxChars: GT3_AGENT_OBSERVABILITY_MAX_CHARS,
     onComplete: ({ ok, detail }) => {
@@ -1171,6 +1222,7 @@ app.post('/v1/agent/:runId/:pass/chat/completions', async (req, res) => {
     logDir: LOG_DIR,
     ledgerLog,
     recordOpsEvent,
+    actorForRun: runActors.actorForRun,
     destination: GT3_AGENT_LM_DESTINATION,
     observabilityMaxChars: GT3_AGENT_OBSERVABILITY_MAX_CHARS,
     onComplete: ({ ok, detail }) => {
@@ -1266,9 +1318,12 @@ app.post('/lexiom13/osn/save', async (req, res) => {
 
 // GTIH brick: narrative/intent → proposed OSNG via browser Hanuman (async CA).
 app.post('/lexiom13/osn/propose', async (req, res) => {
+  const started = Date.now();
+  const action = modalChatAction(req.body);
   try {
     const headerKey = String(req.get('X-GT3-OpenRouter-Key') || '').trim();
     if (!(GT3_LEXIOM_AGENT_KEY || OPENROUTER_API_KEY || headerKey)) {
+      await recordUsage(req, action, { ok: false, status: 503, started, detail: 'agent_key_missing' });
       return res.status(503).json({
         detail:
           'OSNG propose (Hanuman) requires GT3_LEXIOM_AGENT_KEY or OPENROUTER_API_KEY (or X-GT3-OpenRouter-Key).',
@@ -1279,12 +1334,19 @@ app.post('/lexiom13/osn/propose', async (req, res) => {
       });
     }
     const result = await startLexiom13OsngPropose(__dirname, req.body || {}, {});
+    await recordUsage(req, action, {
+      runId: result && result.run_id,
+      ok: true,
+      status: 200,
+      started
+    });
     return res.json(result);
   } catch (e) {
     const status = e && e.statusCode ? e.statusCode : 500;
     if (status >= 500) {
       console.error('lexiom13_osn_propose_start_failed', e);
     }
+    await recordUsage(req, action, { ok: false, status, started, detail: e && e.message });
     return res.status(status).json({
       detail: e && e.message ? e.message : 'Failed to start OSNG propose',
       debug: (e && e.debug) || {
@@ -1298,9 +1360,16 @@ app.post('/lexiom13/osn/propose', async (req, res) => {
 
 // GTIH brick: uploaded zip → proposed OSNG via browser Hanuman (async CA; draft only).
 app.post('/lexiom13/osn/propose-from-codebase', async (req, res) => {
+  const started = Date.now();
   try {
     const headerKey = String(req.get('X-GT3-OpenRouter-Key') || '').trim();
     if (!(GT3_LEXIOM_AGENT_KEY || OPENROUTER_API_KEY || headerKey)) {
+      await recordUsage(req, 'propose_codebase', {
+        ok: false,
+        status: 503,
+        started,
+        detail: 'agent_key_missing'
+      });
       return res.status(503).json({
         detail:
           'OSNG propose-from-codebase (Hanuman) requires GT3_LEXIOM_AGENT_KEY or OPENROUTER_API_KEY (or X-GT3-OpenRouter-Key).',
@@ -1312,12 +1381,24 @@ app.post('/lexiom13/osn/propose-from-codebase', async (req, res) => {
       });
     }
     const result = await startLexiom13OsngProposeFromCodebase(__dirname, req.body || {}, {});
+    await recordUsage(req, 'propose_codebase', {
+      runId: result && result.run_id,
+      ok: true,
+      status: 200,
+      started
+    });
     return res.json(result);
   } catch (e) {
     const status = e && e.statusCode ? e.statusCode : 500;
     if (status >= 500) {
       console.error('lexiom13_osn_propose_from_codebase_start_failed', e);
     }
+    await recordUsage(req, 'propose_codebase', {
+      ok: false,
+      status,
+      started,
+      detail: e && e.message
+    });
     return res.status(status).json({
       detail: e && e.message ? e.message : 'Failed to start OSNG propose-from-codebase',
       debug: (e && e.debug) || {
@@ -1350,14 +1431,22 @@ app.get('/lexiom13/osn/propose/status/:runId', async (req, res) => {
 
 // Lexiom 1.3 build plugins: prepare handoff (no agent) and run (agent when available).
 app.post('/lexiom13/build/prepare', async (req, res) => {
+  const started = Date.now();
   try {
     const result = await prepareLexiom13Build(STATIC_ROOT, __dirname, req.body || {});
+    await recordUsage(req, 'build_prepare', {
+      runId: result && result.run_id,
+      ok: true,
+      status: 200,
+      started
+    });
     return res.json({ status: 'ok', ...result });
   } catch (e) {
     const status = e && e.statusCode ? e.statusCode : 500;
     if (status >= 500) {
       console.error('lexiom13_build_prepare_failed', e);
     }
+    await recordUsage(req, 'build_prepare', { ok: false, status, started, detail: e && e.message });
     return res.status(status).json({
       detail: e && e.message ? e.message : 'Failed to prepare Lexiom 1.3 build'
     });
@@ -1365,9 +1454,19 @@ app.post('/lexiom13/build/prepare', async (req, res) => {
 });
 
 app.post('/lexiom13/build/run', async (req, res) => {
+  const started = Date.now();
+  const bodyRunId =
+    (req.body && (req.body.run_id || (req.body.handoff && req.body.handoff.run_id))) || null;
   try {
     const headerKey = String(req.get('X-GT3-OpenRouter-Key') || '').trim();
     if (!(GT3_LEXIOM_AGENT_KEY || OPENROUTER_API_KEY || headerKey)) {
+      await recordUsage(req, 'build_run', {
+        runId: bodyRunId,
+        ok: false,
+        status: 503,
+        started,
+        detail: 'agent_key_missing'
+      });
       return res.status(503).json({
         detail:
           'Agent broker requires GT3_LEXIOM_AGENT_KEY or OPENROUTER_API_KEY (or X-GT3-OpenRouter-Key). ' +
@@ -1376,12 +1475,25 @@ app.post('/lexiom13/build/run', async (req, res) => {
       });
     }
     const result = await runLexiom13Build(STATIC_ROOT, __dirname, req.body || {});
+    await recordUsage(req, 'build_run', {
+      runId: (result && result.run_id) || bodyRunId,
+      ok: true,
+      status: 200,
+      started
+    });
     return res.json({ status: 'ok', ...result });
   } catch (e) {
     const status = e && e.statusCode ? e.statusCode : 500;
     if (status >= 500) {
       console.error('lexiom13_build_run_failed', e);
     }
+    await recordUsage(req, 'build_run', {
+      runId: bodyRunId,
+      ok: false,
+      status,
+      started,
+      detail: e && e.message
+    });
     return res.status(status).json({
       detail: e && e.message ? e.message : 'Failed to run Lexiom 1.3 build'
     });
@@ -1600,10 +1712,21 @@ app.get('/tegria/v1/osng-store/volumes/:volumeRootId', async (req, res) => {
 
 // Lexiom 1.3 evidence cockpit sync: Focus-closure collections + safe artifact serve.
 app.get('/lexiom13/evidence/collections', async (req, res) => {
+  const started = Date.now();
   try {
     const osnId = typeof req.query.osn_id === 'string' ? req.query.osn_id : '';
     const runId = typeof req.query.run_id === 'string' ? req.query.run_id : '';
     const result = await listFocusEvidenceCollections(__dirname, osnId, { runId });
+    // Only attributed (Tegria) reads are logged; one call per node would flood the file otherwise.
+    if (actorFromRequest(req).claimed) {
+      await recordUsage(req, 'evidence_read', {
+        runId: runId || null,
+        ok: true,
+        status: 200,
+        started,
+        bind: false
+      });
+    }
     return res.json({ status: 'ok', ...result });
   } catch (e) {
     const status = e && e.statusCode ? e.statusCode : 500;
@@ -1694,6 +1817,15 @@ app.get('/lexiom13/preview/:runId/*', async (req, res) => {
       })
       .filter(Boolean);
     const abs = await resolveBudPreviewFile(__dirname, runId, parts);
+    if (actorFromRequest(req).claimed) {
+      await recordUsage(req, 'bud_read', {
+        runId,
+        ok: true,
+        status: 200,
+        started: Date.now(),
+        bind: false
+      });
+    }
     return res.sendFile(abs);
   } catch (e) {
     const status = e && e.statusCode ? e.statusCode : 500;
@@ -1714,6 +1846,15 @@ app.get('/lexiom13/build/:runId/artifact/:entry', async (req, res) => {
     const entry = String(req.params.entry || '');
     if (entry.toLowerCase().endsWith('.md')) {
       res.type('text/markdown; charset=utf-8');
+    }
+    if (actorFromRequest(req).claimed) {
+      await recordUsage(req, 'bud_read', {
+        runId: req.params.runId,
+        ok: true,
+        status: 200,
+        started: Date.now(),
+        bind: false
+      });
     }
     return res.sendFile(abs);
   } catch (e) {
@@ -3080,6 +3221,94 @@ app.get('/game-records/:id/essence', async (req, res) => {
   } catch (e) {
     console.error('game_record_essence_error', e);
     res.status(500).json({ detail: 'Failed to read session essence' });
+  }
+});
+
+// ---------- Usage tab (GT3 console): per owner / repository / user cost attribution ----------
+app.get('/ops/usage', (req, res) => {
+  try {
+    const month = typeof req.query.month === 'string' && req.query.month ? req.query.month : currentMonth();
+    if (!isValidMonth(month)) {
+      return res.status(400).json({ detail: 'month must be YYYY-MM' });
+    }
+    const { prices } = usagePrices.load();
+    const result = aggregateMonth(usageSource.ledger(), prices, month);
+    return res.json({
+      ...result,
+      price_default_now: priceAt(prices, null, new Date().toISOString())
+    });
+  } catch (e) {
+    console.error('usage_summary_error', e);
+    return res.status(500).json({ detail: 'Failed to aggregate usage' });
+  }
+});
+
+app.get('/ops/usage/runs', (req, res) => {
+  try {
+    const q = req.query || {};
+    const month = typeof q.month === 'string' && q.month ? q.month : currentMonth();
+    if (!isValidMonth(month)) {
+      return res.status(400).json({ detail: 'month must be YYYY-MM' });
+    }
+    const filter = {
+      owner: typeof q.owner === 'string' ? q.owner : '',
+      repo_url: typeof q.repo_url === 'string' ? q.repo_url : '',
+      user: typeof q.user === 'string' ? q.user : ''
+    };
+    const { prices } = usagePrices.load();
+    // all=1 lifts the console's 500-run cap; used only by the CSV export.
+    const limit = q.all === '1' ? Infinity : undefined;
+    const runs = runsFor(usageSource.ledger(), usageSource.usage(), prices, month, filter, limit);
+    return res.json({ month, filter, runs });
+  } catch (e) {
+    console.error('usage_runs_error', e);
+    return res.status(500).json({ detail: 'Failed to list usage runs' });
+  }
+});
+
+app.get('/ops/usage/calls', (req, res) => {
+  try {
+    const month = typeof req.query.month === 'string' && req.query.month ? req.query.month : currentMonth();
+    if (!isValidMonth(month)) {
+      return res.status(400).json({ detail: 'month must be YYYY-MM' });
+    }
+    const { prices } = usagePrices.load();
+    return res.json({ month, calls: callsFor(usageSource.ledger(), prices, month) });
+  } catch (e) {
+    console.error('usage_calls_error', e);
+    return res.status(500).json({ detail: 'Failed to list usage calls' });
+  }
+});
+
+app.get('/ops/usage/prices', (req, res) => {
+  try {
+    const { prices } = usagePrices.load();
+    return res.json(prices);
+  } catch (e) {
+    console.error('usage_prices_read_error', e);
+    return res.status(500).json({ detail: 'Failed to read usage prices' });
+  }
+});
+
+app.post('/ops/usage/prices', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const prices = await usagePrices.addPrice({
+      owner: body.owner,
+      usd_per_token: body.usd_per_token,
+      note: body.note
+    });
+    recordOpsEvent('usage_price_change', {}, {});
+    console.log(
+      `[ops/usage/prices] owner=${body.owner || '(default)'} usd_per_token=${body.usd_per_token}`
+    );
+    return res.json(prices);
+  } catch (e) {
+    const status = e && e.statusCode ? e.statusCode : 500;
+    if (status >= 500) console.error('usage_prices_write_error', e);
+    return res.status(status).json({
+      detail: e && e.message ? e.message : 'Failed to update usage prices'
+    });
   }
 });
 

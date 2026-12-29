@@ -87,11 +87,11 @@ gtih.osng.proposeFromIntentUntilDone(args, { onLog?, onStatus? }): Promise<{
 
 Enough for Tegria `DocumentView` / TRH structure rail / Lexiom-shaped future — **finished proposition keys only**:
 
-- `schema_version: "osn/0.3"` — finished draft schema; **0.3** adds required display `title` (0.2 nodes without `title` remain readable for legacy Lexiom garden YAML).
+- `schema_version: "osn/0.3"` — finished draft schema still used by Hanuman propose in this phase; **0.3** adds required display `title` (0.2 nodes without `title` remain readable for legacy Lexiom garden YAML). **`osn/0.4`** (Tegria package writes) forbids authored `graph.child_osn_ids` — native links are **only** `graph.parent_osn_ids` (descendant→ancestor); children are derived at runtime. Legacy 0.3 dual-write may still list both until Lexiom/TRH/Hanuman migrate.
 - `id`, `file_name`, `owner` — Hanuman draft `id` / `file_name` are opaque `{uuid}.osn` (not path-shaped). `owner` is a simple string (default `"Ram"`). Canon Lexiom garden ids / richer `owner` objects stay on disk for Lexiom 1.3 UX.
 - `title` — short human display label for cockpits / garden (required on 0.3; preserve across edits unless the user asks to rename).
 - `output_spec`, `success_evidences`
-- `graph.parent_osn_ids`, `graph.child_osn_ids`, `graph.standard_ancestor_osn_ids` (empty or self-consistent for single node)
+- `graph.parent_osn_ids`, `graph.standard_ancestor_osn_ids` (empty or self-consistent for single node). Under **0.4**, do not author `graph.child_osn_ids` (empty/`[]` only).
 
 Document outline / cluster labels prefer `title`, then a short `output_spec` heading, then OSN `id`.
 
